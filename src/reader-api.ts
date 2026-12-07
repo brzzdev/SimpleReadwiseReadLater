@@ -49,7 +49,7 @@ const failureOf = (response: Response): Effect.Effect<never, ReaderError> => {
   }
 };
 
-const saveResultOf = (response: Response): Effect.Effect<void, ReaderError | UrlRejected> => {
+const fromSaveResponse = (response: Response): Effect.Effect<void, ReaderError | UrlRejected> => {
   switch (response.status) {
     case 200:
     case 201:
@@ -87,7 +87,7 @@ export const ReaderApiLive = Layer.effect(
           body: JSON.stringify({ location: "later", saved_using: savedUsing, url }),
           headers: { Authorization: `Token ${token}`, "Content-Type": "application/json" },
           method: "POST",
-        }).pipe(Effect.flatMap(saveResultOf)),
+        }).pipe(Effect.flatMap(fromSaveResponse)),
     };
   }),
 );

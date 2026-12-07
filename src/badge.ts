@@ -29,14 +29,14 @@ const appearanceOf = SaveOutcome.$match({
 });
 
 // A tab closed mid-Save rejects these calls, and there is nothing left to show.
-const onTab = (update: () => Promise<unknown>) =>
+const ignoringClosedTabs = (update: () => Promise<unknown>) =>
   Effect.tryPromise(update).pipe(Effect.ignoreCause);
 
 export const BadgeLive = Layer.sync(Badge, () => {
   const defaultTooltip = browser.runtime.getManifest().action?.default_title ?? "";
   return {
     clear: (tabId) =>
-      onTab(() =>
+      ignoringClosedTabs(() =>
         Promise.all([
           browser.action.setBadgeText({ tabId, text: "" }),
           browser.action.setTitle({ tabId, title: defaultTooltip }),
@@ -44,7 +44,7 @@ export const BadgeLive = Layer.sync(Badge, () => {
       ),
     show: (tabId, outcome) => {
       const { colour, text, tooltip } = appearanceOf(outcome);
-      return onTab(() =>
+      return ignoringClosedTabs(() =>
         Promise.all([
           browser.action.setBadgeBackgroundColor({ color: colour, tabId }),
           browser.action.setBadgeText({ tabId, text }),

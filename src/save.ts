@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import * as FiberMap from "effect/FiberMap";
 import * as Option from "effect/Option";
 import { Badge, SaveOutcome } from "./badge.ts";
 import { ReaderApi } from "./reader-api.ts";
@@ -7,26 +8,27 @@ import { SettingsStore } from "./settings-store.ts";
 
 const webProtocols = new Set(["http:", "https:"]);
 
-const isWebPage = (url: string | undefined): url is string =>
-  url !== undefined && webProtocols.has(URL.parse(url)?.protocol ?? "");
+const isWebPage = (url: string) => webProtocols.has(URL.parse(url)?.protocol ?? "");
 
 export const save = (tabId: number, url: string | undefined) =>
   Effect.gen(function* () {
     const badge = yield* Badge;
-    if (!isWebPage(url)) {
+    if (url === undefined || !isWebPage(url)) {
       return yield* badge.show(
         tabId,
         SaveOutcome.Failed({ reason: "Only web pages can be saved" }),
       );
     }
     const settingsPage = yield* SettingsPage;
-    const token = yield* SettingsStore.use((store) => store.read);
+    const store = yield* SettingsStore;
+    const token = yield* store.read;
     if (Option.isNone(token)) {
       return yield* settingsPage.open;
     }
-    yield* badge.show(tabId, SaveOutcome.Saving());
+    const api = yield* ReaderApi;
     const failed = (reason: string) => badge.show(tabId, SaveOutcome.Failed({ reason }));
-    yield* ReaderApi.use((api) => api.save(url, token.value)).pipe(
+    yield* badge.show(tabId, SaveOutcome.Saving());
+    yield* api.save(url, token.value).pipe(
       Effect.andThen(badge.show(tabId, SaveOutcome.Saved())),
       Effect.catchTags({
         RateLimited: ({ retryAfterSeconds }) =>
@@ -43,3 +45,10 @@ export const save = (tabId: number, url: string | undefined) =>
       }),
     );
   });
+
+export const makeTabSaves = Effect.map(
+  FiberMap.makeRuntime<Badge | ReaderApi | SettingsPage | SettingsStore, number>(),
+  (run) => (tabId: number, url: string | undefined) => {
+    run(tabId, save(tabId, url));
+  },
+);

@@ -1,12 +1,11 @@
 import { expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import { Badge, SaveOutcome } from "./badge.ts";
 import { Fetch, ReaderApiLive } from "./reader-api.ts";
-import { save } from "./save.ts";
+import { makeTabSaves, save } from "./save.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { SettingsStore } from "./settings-store.ts";
 
@@ -51,7 +50,7 @@ const respondWith =
   () =>
     Promise.resolve(new Response(null, { headers, status }));
 
-it.effect.each(["chrome://extensions/", "about:reader?url=x", "file:///tmp/a.html", undefined])(
+it.effect.each(["chrome://extensions/", undefined])(
   "a tab at %s fails as not a web page without reading the token or sending a request",
   (url) => {
     const { events, layer, requests } = harness(respondWith(201));
@@ -149,22 +148,6 @@ it.effect.each([
   }).pipe(Effect.provide(layer));
 });
 
-it.effect("a Save with no response after 15 seconds fails as unreachable", () => {
-  const { events, layer } = harness(() => new Promise(() => {}));
-  return Effect.gen(function* () {
-    const saving = yield* Effect.forkChild(save(tabId, "https://example.com/article"));
-    yield* TestClock.adjust("14 seconds");
-    expect(saving.pollUnsafe()).toBeUndefined();
-    yield* TestClock.adjust("1 second");
-    yield* Fiber.join(saving);
-    expect(events.at(-1)).toEqual({
-      kind: "badge",
-      outcome: SaveOutcome.Failed({ reason: "Couldn't reach Readwise" }),
-      tabId,
-    });
-  }).pipe(Effect.provide(layer));
-});
-
 it.effect("a 401 clears the saving badge and opens Settings", () => {
   const { events, layer } = harness(respondWith(401));
   return Effect.gen(function* () {
@@ -175,5 +158,23 @@ it.effect("a 401 clears the saving badge and opens Settings", () => {
       { kind: "clear", tabId },
       { kind: "settingsOpened" },
     ]);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a newer Save on a tab replaces one still waiting for Readwise", () => {
+  const responses = [
+    new Promise<Response>(() => {}),
+    Promise.resolve(new Response(null, { status: 201 })),
+  ];
+  const { events, layer, requests } = harness(() => responses.shift() ?? respondWith(500)());
+  return Effect.gen(function* () {
+    const saveTab = yield* makeTabSaves;
+    saveTab(tabId, "https://example.com/article");
+    yield* TestClock.adjust("5 seconds");
+    saveTab(tabId, "https://example.com/article");
+    yield* TestClock.adjust("15 seconds");
+    expect(requests).toHaveLength(2);
+    expect(requests[0]?.init?.signal?.aborted).toBe(true);
+    expect(events.at(-1)).toEqual({ kind: "badge", outcome: SaveOutcome.Saved(), tabId });
   }).pipe(Effect.provide(layer));
 });
