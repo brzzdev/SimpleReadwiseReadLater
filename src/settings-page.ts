@@ -9,8 +9,7 @@ export class SettingsPage extends Context.Service<
   { readonly open: Effect.Effect<void> }
 >()("SettingsPage") {}
 
-// openOptionsPage only focuses a Settings page that is already open, so ask it to check the Token
-// again; a page that has just opened checks on load and may not be listening yet.
+// openOptionsPage only focuses a Settings page that is already open, without reloading it.
 export const SettingsPageLive = Layer.succeed(SettingsPage, {
   open: Effect.promise(() => browser.runtime.openOptionsPage()).pipe(
     Effect.andThen(

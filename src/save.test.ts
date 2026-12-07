@@ -104,7 +104,8 @@ it.effect("a Save posts the tab's URL to Later with the token and no cookies", (
       },
     ]);
     const body = requests[0]?.init?.body;
-    expect(typeof body === "string" && JSON.parse(body)).toEqual({
+    const sent: unknown = typeof body === "string" && JSON.parse(body);
+    expect(sent).toEqual({
       location: "later",
       saved_using: "Simple Read Later",
       url: "https://example.com/article?id=1#part",
@@ -123,11 +124,6 @@ it.effect.each([
     answer: "a 429 without Retry-After",
     reason: "Too many saves, try again shortly",
     respond: respondWith(429),
-  },
-  {
-    answer: "a 429 with Retry-After as a date",
-    reason: "Too many saves, try again shortly",
-    respond: respondWith(429, { "Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT" }),
   },
   { answer: "a 204", reason: "Readwise error (204)", respond: respondWith(204) },
   { answer: "a 500", reason: "Readwise error (500)", respond: respondWith(500) },

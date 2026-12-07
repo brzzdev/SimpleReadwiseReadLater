@@ -9,8 +9,10 @@ import { SettingsStoreLive } from "./settings-store.ts";
 
 const services = Layer.mergeAll(BadgeLive, ReaderApiLive, SettingsPageLive, SettingsStoreLive);
 
-const saveTab = Effect.runSync(
-  makeTabSaves.pipe(Effect.provide(services), Scope.provide(Scope.makeUnsafe())),
+const { badge, saveTab } = Effect.runSync(
+  Effect.gen(function* () {
+    return { badge: yield* Badge, saveTab: yield* makeTabSaves };
+  }).pipe(Effect.provide(services), Scope.provide(Scope.makeUnsafe())),
 );
 
 browser.action.onClicked.addListener((tab) => {
@@ -24,5 +26,5 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.url === undefined) {
     return;
   }
-  void Effect.runPromise(Badge.use((badge) => badge.clear(tabId)).pipe(Effect.provide(BadgeLive)));
+  void Effect.runPromise(badge.clear(tabId));
 });

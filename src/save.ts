@@ -47,7 +47,7 @@ export const save = (tabId: number, url: string | undefined) =>
   });
 
 export const makeTabSaves = Effect.map(
-  FiberMap.makeRuntime<Badge | ReaderApi | SettingsPage | SettingsStore, number>(),
+  FiberMap.makeRuntime<Effect.Services<ReturnType<typeof save>>, number>(),
   (run) => (tabId: number, url: string | undefined) => {
     run(tabId, save(tabId, url));
   },
