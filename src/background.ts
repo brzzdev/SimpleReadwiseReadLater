@@ -1,17 +1,22 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
-import { Badge, BadgeLive } from "./badge.ts";
 import { ReaderApiLive } from "./reader-api.ts";
 import { makeTabSaves } from "./save.ts";
 import { SettingsPageLive } from "./settings-page.ts";
 import { SettingsStoreLive } from "./settings-store.ts";
+import { ToolbarButton, ToolbarButtonLive } from "./toolbar-button.ts";
 
-const services = Layer.mergeAll(BadgeLive, ReaderApiLive, SettingsPageLive, SettingsStoreLive);
+const services = Layer.mergeAll(
+  ReaderApiLive,
+  SettingsPageLive,
+  SettingsStoreLive,
+  ToolbarButtonLive,
+);
 
-const { badge, saveTab } = Effect.runSync(
+const { saveTab, toolbarButton } = Effect.runSync(
   Effect.gen(function* () {
-    return { badge: yield* Badge, saveTab: yield* makeTabSaves };
+    return { saveTab: yield* makeTabSaves, toolbarButton: yield* ToolbarButton };
   }).pipe(Effect.provide(services), Scope.provide(Scope.makeUnsafe())),
 );
 
@@ -26,5 +31,5 @@ browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.url === undefined) {
     return;
   }
-  void Effect.runPromise(badge.clear(tabId));
+  void Effect.runPromise(toolbarButton.clear(tabId));
 });

@@ -10,44 +10,46 @@ export type SaveOutcome = Data.TaggedEnum<{
 }>;
 export const SaveOutcome = Data.taggedEnum<SaveOutcome>();
 
-export class Badge extends Context.Service<
-  Badge,
+export class ToolbarButton extends Context.Service<
+  ToolbarButton,
   {
     readonly clear: (tabId: number) => Effect.Effect<void>;
     readonly show: (tabId: number, outcome: SaveOutcome) => Effect.Effect<void>;
   }
->()("Badge") {}
+>()("ToolbarButton") {}
 
-const green = "#1e8e3e";
-const grey = "#5f6368";
-const red = "#d93025";
+const icon = (name: "failed" | "saved" | "saving") => ({
+  16: `icons/${name}-16.png`,
+  32: `icons/${name}-32.png`,
+});
 
 const appearanceOf = SaveOutcome.$match({
-  Failed: ({ reason }) => ({ colour: red, text: "!", tooltip: reason }),
-  Saved: () => ({ colour: green, text: "✓", tooltip: "Saved to Later" }),
-  Saving: () => ({ colour: grey, text: "…", tooltip: "Saving…" }),
+  Failed: ({ reason }) => ({ path: icon("failed"), tooltip: reason }),
+  Saved: () => ({ path: icon("saved"), tooltip: "Saved to Later" }),
+  Saving: () => ({ path: icon("saving"), tooltip: "Saving…" }),
 });
 
 // A tab closed mid-Save rejects these calls, and there is nothing left to show.
 const ignoringClosedTabs = (update: () => Promise<unknown>) =>
   Effect.tryPromise(update).pipe(Effect.ignoreCause);
 
-export const BadgeLive = Layer.sync(Badge, () => {
-  const defaultTooltip = browser.runtime.getManifest().action?.default_title ?? "";
+export const ToolbarButtonLive = Layer.sync(ToolbarButton, () => {
+  const { action } = browser.runtime.getManifest();
+  const defaultIcon = action?.default_icon ?? {};
+  const defaultTooltip = action?.default_title ?? "";
   return {
     clear: (tabId) =>
       ignoringClosedTabs(() =>
         Promise.all([
-          browser.action.setBadgeText({ tabId, text: "" }),
+          browser.action.setIcon({ path: defaultIcon, tabId }),
           browser.action.setTitle({ tabId, title: defaultTooltip }),
         ]),
       ),
     show: (tabId, outcome) => {
-      const { colour, text, tooltip } = appearanceOf(outcome);
+      const { path, tooltip } = appearanceOf(outcome);
       return ignoringClosedTabs(() =>
         Promise.all([
-          browser.action.setBadgeBackgroundColor({ color: colour, tabId }),
-          browser.action.setBadgeText({ tabId, text }),
+          browser.action.setIcon({ path, tabId }),
           browser.action.setTitle({ tabId, title: tooltip }),
         ]),
       );

@@ -25,5 +25,5 @@ The extension's own page where the user enters and checks their **Token**.
 _Avoid_: Options, preferences
 
 **Save outcome**:
-What a **Save** ended as, shown on the toolbar button for that tab: saving (…), saved (✓), or failed (!), or **Settings** opening when there is no usable **Token**.
+What a **Save** ended as, shown as the toolbar button's icon for that tab: saving, saved, or failed, or **Settings** opening when there is no usable **Token**.
 _Avoid_: Status, result

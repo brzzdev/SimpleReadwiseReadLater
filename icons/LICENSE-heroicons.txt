@@ -1,4 +1,4 @@
-The bookmarks in this folder's SVGs, and in the PNGs exported from them, are Heroicons 2.2.0's bookmark (outline, drawn with a heavier stroke), bookmark (solid), and bookmark-slash (solid).
+The bookmarks in this folder's SVGs, and in the PNGs exported from them, are Heroicons 2.2.0's bookmark (outline, drawn with a heavier stroke), bookmark (solid), and bookmark-slash (outline, drawn with a heavier stroke).
 
 MIT License
 

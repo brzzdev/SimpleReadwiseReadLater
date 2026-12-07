@@ -3,17 +3,17 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
-import { Badge, SaveOutcome } from "./badge.ts";
 import { Fetch, ReaderApiLive } from "./reader-api.ts";
 import { makeTabSaves, save } from "./save.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { SettingsStore } from "./settings-store.ts";
+import { SaveOutcome, ToolbarButton } from "./toolbar-button.ts";
 
 const tabId = 7;
 const token = "stored-token";
 
 type Event =
-  | { readonly kind: "badge"; readonly outcome: SaveOutcome; readonly tabId: number }
+  | { readonly kind: "show"; readonly outcome: SaveOutcome; readonly tabId: number }
   | { readonly kind: "clear"; readonly tabId: number }
   | { readonly kind: "settingsOpened" }
   | { readonly kind: "tokenRead" };
@@ -26,9 +26,9 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
     return respond();
   };
   const layer = Layer.mergeAll(
-    Layer.succeed(Badge, {
+    Layer.succeed(ToolbarButton, {
       clear: (tabId) => Effect.sync(() => events.push({ kind: "clear", tabId })),
-      show: (tabId, outcome) => Effect.sync(() => events.push({ kind: "badge", outcome, tabId })),
+      show: (tabId, outcome) => Effect.sync(() => events.push({ kind: "show", outcome, tabId })),
     }),
     Layer.succeed(SettingsPage, {
       open: Effect.sync(() => events.push({ kind: "settingsOpened" })),
@@ -58,7 +58,7 @@ it.effect.each(["chrome://extensions/", undefined])(
       yield* save(tabId, url);
       expect(events).toEqual([
         {
-          kind: "badge",
+          kind: "show",
           outcome: SaveOutcome.Failed({ reason: "Only web pages can be saved" }),
           tabId,
         },
@@ -68,7 +68,7 @@ it.effect.each(["chrome://extensions/", undefined])(
   },
 );
 
-it.effect("with no token stored, a Save opens Settings and sends no request or badge", () => {
+it.effect("with no token stored, a Save opens Settings and sends no request or outcome", () => {
   const { events, layer, requests } = harness(respondWith(201), Option.none());
   return Effect.gen(function* () {
     yield* save(tabId, "https://example.com/article");
@@ -83,8 +83,8 @@ it.effect.each([201, 200])("a %i shows saving, then saved", (status) => {
     yield* save(tabId, "https://example.com/article");
     expect(events).toEqual([
       { kind: "tokenRead" },
-      { kind: "badge", outcome: SaveOutcome.Saving(), tabId },
-      { kind: "badge", outcome: SaveOutcome.Saved(), tabId },
+      { kind: "show", outcome: SaveOutcome.Saving(), tabId },
+      { kind: "show", outcome: SaveOutcome.Saved(), tabId },
     ]);
   }).pipe(Effect.provide(layer));
 });
@@ -138,19 +138,19 @@ it.effect.each([
     yield* save(tabId, "https://example.com/article");
     expect(events).toEqual([
       { kind: "tokenRead" },
-      { kind: "badge", outcome: SaveOutcome.Saving(), tabId },
-      { kind: "badge", outcome: SaveOutcome.Failed({ reason }), tabId },
+      { kind: "show", outcome: SaveOutcome.Saving(), tabId },
+      { kind: "show", outcome: SaveOutcome.Failed({ reason }), tabId },
     ]);
   }).pipe(Effect.provide(layer));
 });
 
-it.effect("a 401 clears the saving badge and opens Settings", () => {
+it.effect("a 401 clears the saving outcome and opens Settings", () => {
   const { events, layer } = harness(respondWith(401));
   return Effect.gen(function* () {
     yield* save(tabId, "https://example.com/article");
     expect(events).toEqual([
       { kind: "tokenRead" },
-      { kind: "badge", outcome: SaveOutcome.Saving(), tabId },
+      { kind: "show", outcome: SaveOutcome.Saving(), tabId },
       { kind: "clear", tabId },
       { kind: "settingsOpened" },
     ]);
@@ -171,6 +171,6 @@ it.effect("a newer Save on a tab replaces one still waiting for Readwise", () =>
     yield* TestClock.adjust("15 seconds");
     expect(requests).toHaveLength(2);
     expect(requests[0]?.init?.signal?.aborted).toBe(true);
-    expect(events.at(-1)).toEqual({ kind: "badge", outcome: SaveOutcome.Saved(), tabId });
+    expect(events.at(-1)).toEqual({ kind: "show", outcome: SaveOutcome.Saved(), tabId });
   }).pipe(Effect.provide(layer));
 });
