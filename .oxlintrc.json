@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "paths": [
+          {
+            "message": "Import Effect by module path, such as effect/Effect: the barrel defeats esbuild's tree-shaking.",
+            "name": "effect"
+          }
+        ]
+      }
+    ],
+    "typescript/no-explicit-any": "error"
+  }
+}

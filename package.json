@@ -1,0 +1,30 @@
+{
+  "name": "simple-readwise-read-later",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "check": "oxfmt --check && oxlint --type-aware --deny-warnings && tsc --noEmit && vitest run && pnpm build && web-ext lint --source-dir dist/firefox --warnings-as-errors",
+    "format": "oxfmt",
+    "prepare": "lefthook install"
+  },
+  "devDependencies": {
+    "@effect/vitest": "^4.2.1",
+    "@types/firefox-webext-browser": "^143.0.1",
+    "@types/node": "^26.6.11",
+    "effect": "^4.2.1",
+    "esbuild": "^0.28.2",
+    "lefthook": "^2.3.1",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "web-ext": "^10.9.0"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.26.0"
+}
