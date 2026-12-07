@@ -17,7 +17,6 @@ for (const browser of browsers) {
     bundle: true,
     entryPoints: ["src/background.ts"],
     format: "iife",
-    logLevel: "warning",
     outdir,
     target: esbuildTargets[browser],
   });

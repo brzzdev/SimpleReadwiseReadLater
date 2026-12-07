@@ -1,4 +1,7 @@
 pre-commit:
   jobs:
+    - name: lockfile
+      glob: "{package.json,pnpm-lock.yaml,pnpm-workspace.yaml}"
+      run: pnpm install --frozen-lockfile --offline
     - name: check
       run: pnpm check
