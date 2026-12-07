@@ -8,7 +8,7 @@ Issues live in GitHub Issues on brzzdev/SimpleReadwiseReadLater, driven through 
 
 ### Triage labels
 
-The five default triage roles, each label named after its role. See `docs/agents/triage-labels.md`.
+The five triage roles, each label named after its role. See `docs/agents/triage-labels.md`.
 
 ### Domain docs
 
