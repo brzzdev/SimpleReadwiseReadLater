@@ -1,9 +1,11 @@
 # Triage Labels
 
-Each of the five triage roles uses a label of the same name in this repo's GitHub Issues:
+Each canonical triage role maps to its label string in this repo's GitHub Issues.
 
-- `needs-triage`: maintainer needs to evaluate this issue
-- `needs-info`: waiting on reporter for more information
-- `ready-for-agent`: fully specified, ready for an AFK agent
-- `ready-for-human`: requires human implementation
-- `wontfix`: will not be actioned
+| Role              | Label in our tracker | Meaning                                  |
+| ----------------- | -------------------- | ---------------------------------------- |
+| `needs-triage`    | `needs-triage`       | Maintainer needs to evaluate this issue  |
+| `needs-info`      | `needs-info`         | Waiting on reporter for more information |
+| `ready-for-agent` | `ready-for-agent`    | Fully specified, ready for an AFK agent  |
+| `ready-for-human` | `ready-for-human`    | Requires human implementation            |
+| `wontfix`         | `wontfix`            | Will not be actioned                     |
