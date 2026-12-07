@@ -15,7 +15,7 @@ for (const browser of browsers) {
   await rm(outdir, { force: true, recursive: true });
   const { warnings } = await build({
     bundle: true,
-    entryPoints: ["src/background.ts"],
+    entryPoints: ["src/background.ts", "src/settings.ts"],
     format: "iife",
     outdir,
     target: esbuildTargets[browser],
@@ -24,6 +24,7 @@ for (const browser of browsers) {
     throw new Error(`esbuild reported ${warnings.length} warning(s) for ${browser}`);
   }
   await cp("icons", `${outdir}/icons`, { recursive: true });
+  await cp("src/settings.html", `${outdir}/settings.html`);
   const manifest = manifestFor(browser, packageJson.version);
   await writeFile(`${outdir}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
 }

@@ -1,0 +1,51 @@
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import { type ReaderApi, ReaderApiLive } from "./reader-api.ts";
+import { SettingsStore, SettingsStoreLive } from "./settings-store.ts";
+import { checkEnteredToken, checkStoredToken } from "./token-check.ts";
+
+const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
+  const found = document.getElementById(id);
+  if (!(found instanceof type)) {
+    throw new Error(`settings.html has no ${type.name} #${id}`);
+  }
+  return found;
+};
+
+const button = element("check-token", HTMLButtonElement);
+const form = element("token-form", HTMLFormElement);
+const input = element("token", HTMLInputElement);
+const result = element("check-result", HTMLParagraphElement);
+const tokenSet = element("token-set", HTMLParagraphElement);
+
+const services = Layer.mergeAll(ReaderApiLive, SettingsStoreLive);
+
+const showCheck = async (check: Effect.Effect<string, never, ReaderApi | SettingsStore>) => {
+  button.disabled = true;
+  result.textContent = "Checking…";
+  try {
+    result.textContent = await Effect.runPromise(check.pipe(Effect.provide(services)));
+  } finally {
+    button.disabled = false;
+  }
+};
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void showCheck(checkEnteredToken(input.value));
+});
+
+void showCheck(
+  SettingsStore.use((store) => store.read).pipe(
+    Effect.flatMap(
+      Option.match({
+        onNone: () => Effect.succeed(""),
+        onSome: (token) => {
+          tokenSet.hidden = false;
+          return checkStoredToken(token);
+        },
+      }),
+    ),
+  ),
+);

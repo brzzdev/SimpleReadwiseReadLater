@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.ts",
-    "check": "oxfmt --check && oxlint --type-aware --deny-warnings && tsc --noEmit && vitest run && pnpm build && web-ext lint --source-dir dist/firefox --warnings-as-errors",
+    "check": "oxfmt --check && oxlint --type-aware --deny-warnings && tsc --build && vitest run && pnpm build && web-ext lint --source-dir dist/firefox --warnings-as-errors",
     "format": "oxfmt",
     "prepare": "lefthook install"
   },

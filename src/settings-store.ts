@@ -1,0 +1,23 @@
+import * as Context from "effect/Context";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
+
+const StoredSettings = Schema.Struct({ token: Schema.NonEmptyString });
+const decodeSettings = Schema.decodeUnknownOption(StoredSettings);
+
+export class SettingsStore extends Context.Service<
+  SettingsStore,
+  {
+    readonly read: Effect.Effect<Option.Option<string>>;
+    readonly write: (token: string) => Effect.Effect<void>;
+  }
+>()("SettingsStore") {}
+
+export const SettingsStoreLive = Layer.succeed(SettingsStore, {
+  read: Effect.promise(() => browser.storage.sync.get("token")).pipe(
+    Effect.map((stored) => Option.map(decodeSettings(stored), ({ token }) => token)),
+  ),
+  write: (token) => Effect.promise(() => browser.storage.sync.set({ token })),
+});
