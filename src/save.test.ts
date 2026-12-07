@@ -26,7 +26,6 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
     return respond();
   };
   const layer = Layer.mergeAll(
-    ReaderApiLive.pipe(Layer.provide(Layer.succeed(Fetch, fetch))),
     Layer.succeed(Badge, {
       clear: (tabId) => Effect.sync(() => events.push({ kind: "clear", tabId })),
       show: (tabId, outcome) => Effect.sync(() => events.push({ kind: "badge", outcome, tabId })),
@@ -41,6 +40,7 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
       }),
       write: () => Effect.die("a Save never writes the token"),
     }),
+    ReaderApiLive.pipe(Layer.provide(Layer.succeed(Fetch, fetch))),
   );
   return { events, layer, requests };
 };

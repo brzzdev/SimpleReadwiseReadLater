@@ -27,9 +27,9 @@ export class ReaderApi extends Context.Service<
 >()("ReaderApi") {}
 
 const authUrl = "https://readwise.io/api/v2/auth/";
-const saveUrl = "https://readwise.io/api/v3/save/";
-const savedUsing = "Simple Read Later";
 const responseTimeout = "15 seconds";
+const savedUsing = "Simple Read Later";
+const saveUrl = "https://readwise.io/api/v3/save/";
 
 const parseRetryAfter = (header: string | null): Option.Option<number> =>
   header !== null && /^\d+$/.test(header.trim()) ? Option.some(Number(header)) : Option.none();

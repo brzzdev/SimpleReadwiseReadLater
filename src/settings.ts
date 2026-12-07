@@ -54,7 +54,7 @@ const checkStored = () =>
 
 void checkStored();
 
-browser.runtime.onMessage.addListener((message) => {
+browser.runtime.onMessage.addListener((message: unknown) => {
   if (message === storedTokenCheckRequested) {
     void checkStored();
   }
