@@ -18,15 +18,15 @@ export class ToolbarButton extends Context.Service<
   }
 >()("ToolbarButton") {}
 
-const icon = (name: "failed" | "saved" | "saving") => ({
+const iconPaths = (name: "failed" | "saved" | "saving") => ({
   16: `icons/${name}-16.png`,
   32: `icons/${name}-32.png`,
 });
 
-const appearanceOf = SaveOutcome.$match({
-  Failed: ({ reason }) => ({ path: icon("failed"), tooltip: reason }),
-  Saved: () => ({ path: icon("saved"), tooltip: "Saved to Later" }),
-  Saving: () => ({ path: icon("saving"), tooltip: "Saving…" }),
+export const appearanceOf = SaveOutcome.$match({
+  Failed: ({ reason }) => ({ path: iconPaths("failed"), tooltip: reason }),
+  Saved: () => ({ path: iconPaths("saved"), tooltip: "Saved to Later" }),
+  Saving: () => ({ path: iconPaths("saving"), tooltip: "Saving…" }),
 });
 
 // A tab closed mid-Save rejects these calls, and there is nothing left to show.
@@ -35,7 +35,7 @@ const ignoringClosedTabs = (update: () => Promise<unknown>) =>
 
 export const ToolbarButtonLive = Layer.sync(ToolbarButton, () => {
   const { action } = browser.runtime.getManifest();
-  const defaultIcon = action?.default_icon ?? {};
+  const defaultIcon = action?.default_icon;
   const defaultTooltip = action?.default_title ?? "";
   return {
     clear: (tabId) =>
