@@ -13,8 +13,8 @@ const overlays: Record<Browser, JsonObject> = { chrome, firefox };
 const isJsonObject = (value: Json | undefined): value is JsonObject =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-const deepMerge = (base: JsonObject, overlay: JsonObject): JsonObject => {
-  const merged = { ...base };
+const deepMerge = (into: JsonObject, overlay: JsonObject): JsonObject => {
+  const merged = { ...into };
   for (const [key, value] of Object.entries(overlay)) {
     const existing = merged[key];
     merged[key] =
@@ -23,5 +23,7 @@ const deepMerge = (base: JsonObject, overlay: JsonObject): JsonObject => {
   return merged;
 };
 
-export const manifestFor = (browser: Browser, version: string): JsonObject =>
-  deepMerge(deepMerge(base, overlays[browser]), { version });
+export const manifestFor = (browser: Browser, version: string): JsonObject => ({
+  ...deepMerge(base, overlays[browser]),
+  version,
+});

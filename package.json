@@ -2,7 +2,6 @@
   "name": "simple-readwise-read-later",
   "version": "0.1.0",
   "private": true,
-  "description": "Save the current tab to Readwise Reader as Later in one click.",
   "type": "module",
   "scripts": {
     "build": "node scripts/build.ts",
