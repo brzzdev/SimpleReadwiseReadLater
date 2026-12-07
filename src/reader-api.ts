@@ -28,16 +28,20 @@ const responseTimeout = "15 seconds";
 const parseRetryAfter = (header: string | null): Option.Option<number> =>
   header !== null && /^\d+$/.test(header.trim()) ? Option.some(Number(header)) : Option.none();
 
-const failureFor = (response: Response): ReaderError => {
+const outcomeOf = (response: Response): Effect.Effect<void, ReaderError> => {
   switch (response.status) {
+    case 204:
+      return Effect.void;
     case 401:
-      return new Unauthorised();
+      return Effect.fail(new Unauthorised());
     case 429:
-      return new RateLimited({
-        retryAfterSeconds: parseRetryAfter(response.headers.get("Retry-After")),
-      });
+      return Effect.fail(
+        new RateLimited({
+          retryAfterSeconds: parseRetryAfter(response.headers.get("Retry-After")),
+        }),
+      );
     default:
-      return new ServerError({ status: response.status });
+      return Effect.fail(new ServerError({ status: response.status }));
   }
 };
 
@@ -45,23 +49,22 @@ export const ReaderApiLive = Layer.effect(
   ReaderApi,
   Effect.gen(function* () {
     const fetch = yield* Fetch;
-    const send = (url: string, token: string) =>
-      Effect.tryPromise({
-        catch: () => new Unreachable(),
-        try: (signal) =>
-          fetch(url, { credentials: "omit", headers: { Authorization: `Token ${token}` }, signal }),
-      }).pipe(
-        Effect.timeoutOrElse({
-          duration: responseTimeout,
-          orElse: () => Effect.fail(new Unreachable()),
-        }),
-      );
     return {
       checkToken: (token) =>
-        send(authUrl, token).pipe(
-          Effect.flatMap((response) =>
-            response.status === 204 ? Effect.void : Effect.fail(failureFor(response)),
-          ),
+        Effect.tryPromise({
+          catch: () => new Unreachable(),
+          try: (signal) =>
+            fetch(authUrl, {
+              credentials: "omit",
+              headers: { Authorization: `Token ${token}` },
+              signal,
+            }),
+        }).pipe(
+          Effect.timeoutOrElse({
+            duration: responseTimeout,
+            orElse: () => Effect.fail(new Unreachable()),
+          }),
+          Effect.flatMap(outcomeOf),
         ),
     };
   }),

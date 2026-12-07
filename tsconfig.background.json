@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "lib": ["ES2024", "WebWorker"],
-    "types": ["firefox-webext-browser"]
-  },
-  "files": ["src/background.ts"]
-}

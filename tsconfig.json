@@ -1,8 +1,14 @@
 {
   "files": [],
   "references": [
-    { "path": "./tsconfig.background.json" },
-    { "path": "./tsconfig.node.json" },
-    { "path": "./tsconfig.settings.json" }
+    {
+      "path": "./tsconfig.node.json"
+    },
+    {
+      "path": "./tsconfig.settings.json"
+    },
+    {
+      "path": "./tsconfig.worker.json"
+    }
   ]
 }

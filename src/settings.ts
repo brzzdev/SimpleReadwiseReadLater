@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { type ReaderApi, ReaderApiLive } from "./reader-api.ts";
-import { type SettingsStore, SettingsStoreLive } from "./settings-store.ts";
+import { SettingsStore, SettingsStoreLive } from "./settings-store.ts";
 import { checkEnteredToken, checkStoredToken } from "./token-check.ts";
 
 const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
@@ -37,13 +37,13 @@ form.addEventListener("submit", (event) => {
 });
 
 void showCheck(
-  checkStoredToken.pipe(
-    Effect.map(
+  SettingsStore.use((store) => store.read).pipe(
+    Effect.flatMap(
       Option.match({
-        onNone: () => "",
-        onSome: (message) => {
+        onNone: () => Effect.succeed(""),
+        onSome: (token) => {
           tokenSet.hidden = false;
-          return message;
+          return checkStoredToken(token);
         },
       }),
     ),

@@ -3,7 +3,7 @@ import * as Option from "effect/Option";
 import { ReaderApi, type ReaderError } from "./reader-api.ts";
 import { SettingsStore } from "./settings-store.ts";
 
-const describe = <R>(check: Effect.Effect<void, ReaderError, R>): Effect.Effect<string, never, R> =>
+const messageFor = <R>(check: Effect.Effect<void, ReaderError, R>) =>
   check.pipe(
     Effect.as("Token works"),
     Effect.catchTags({
@@ -25,14 +25,8 @@ export const checkEnteredToken = (input: string) =>
     const token = input.trim();
     const api = yield* ReaderApi;
     const store = yield* SettingsStore;
-    return yield* describe(api.checkToken(token).pipe(Effect.andThen(store.write(token))));
+    return yield* messageFor(api.checkToken(token).pipe(Effect.andThen(store.write(token))));
   });
 
-export const checkStoredToken = Effect.gen(function* () {
-  const stored = yield* (yield* SettingsStore).read;
-  if (Option.isNone(stored)) {
-    return Option.none<string>();
-  }
-  const api = yield* ReaderApi;
-  return Option.some(yield* describe(api.checkToken(stored.value)));
-});
+export const checkStoredToken = (token: string) =>
+  ReaderApi.use((api) => messageFor(api.checkToken(token)));

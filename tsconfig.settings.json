@@ -1,8 +1,7 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["DOM", "ES2024"],
-    "types": ["firefox-webext-browser"]
+    "lib": ["DOM", "ES2024"]
   },
   "files": ["src/settings.ts"]
 }
