@@ -10,6 +10,7 @@ export class RateLimited extends Data.TaggedError("RateLimited")<{
 export class ServerError extends Data.TaggedError("ServerError")<{ readonly status: number }> {}
 export class Unauthorised extends Data.TaggedError("Unauthorised") {}
 export class Unreachable extends Data.TaggedError("Unreachable") {}
+export class UrlRejected extends Data.TaggedError("UrlRejected") {}
 
 export type ReaderError = RateLimited | ServerError | Unauthorised | Unreachable;
 
@@ -19,19 +20,22 @@ export const Fetch = Context.Reference<typeof globalThis.fetch>("Fetch", {
 
 export class ReaderApi extends Context.Service<
   ReaderApi,
-  { readonly checkToken: (token: string) => Effect.Effect<void, ReaderError> }
+  {
+    readonly checkToken: (token: string) => Effect.Effect<void, ReaderError>;
+    readonly save: (url: string, token: string) => Effect.Effect<void, ReaderError | UrlRejected>;
+  }
 >()("ReaderApi") {}
 
 const authUrl = "https://readwise.io/api/v2/auth/";
 const responseTimeout = "15 seconds";
+const savedUsing = "Simple Read Later";
+const saveUrl = "https://readwise.io/api/v3/save/";
 
 const parseRetryAfter = (header: string | null): Option.Option<number> =>
   header !== null && /^\d+$/.test(header.trim()) ? Option.some(Number(header)) : Option.none();
 
-const outcomeOf = (response: Response): Effect.Effect<void, ReaderError> => {
+const failureOf = (response: Response): Effect.Effect<never, ReaderError> => {
   switch (response.status) {
-    case 204:
-      return Effect.void;
     case 401:
       return Effect.fail(new Unauthorised());
     case 429:
@@ -45,27 +49,45 @@ const outcomeOf = (response: Response): Effect.Effect<void, ReaderError> => {
   }
 };
 
+const fromSaveResponse = (response: Response): Effect.Effect<void, ReaderError | UrlRejected> => {
+  switch (response.status) {
+    case 200:
+    case 201:
+      return Effect.void;
+    case 400:
+      return Effect.fail(new UrlRejected());
+    default:
+      return failureOf(response);
+  }
+};
+
 export const ReaderApiLive = Layer.effect(
   ReaderApi,
   Effect.gen(function* () {
     const fetch = yield* Fetch;
+    const send = (url: string, init: RequestInit) =>
+      Effect.tryPromise({
+        catch: () => new Unreachable(),
+        try: (signal) => fetch(url, { ...init, credentials: "omit", signal }),
+      }).pipe(
+        Effect.timeoutOrElse({
+          duration: responseTimeout,
+          orElse: () => Effect.fail(new Unreachable()),
+        }),
+      );
     return {
       checkToken: (token) =>
-        Effect.tryPromise({
-          catch: () => new Unreachable(),
-          try: (signal) =>
-            fetch(authUrl, {
-              credentials: "omit",
-              headers: { Authorization: `Token ${token}` },
-              signal,
-            }),
-        }).pipe(
-          Effect.timeoutOrElse({
-            duration: responseTimeout,
-            orElse: () => Effect.fail(new Unreachable()),
-          }),
-          Effect.flatMap(outcomeOf),
+        send(authUrl, { headers: { Authorization: `Token ${token}` } }).pipe(
+          Effect.flatMap((response) =>
+            response.status === 204 ? Effect.void : failureOf(response),
+          ),
         ),
+      save: (url, token) =>
+        send(saveUrl, {
+          body: JSON.stringify({ location: "later", saved_using: savedUsing, url }),
+          headers: { Authorization: `Token ${token}`, "Content-Type": "application/json" },
+          method: "POST",
+        }).pipe(Effect.flatMap(fromSaveResponse)),
     };
   }),
 );

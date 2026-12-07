@@ -2,6 +2,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { type ReaderApi, ReaderApiLive } from "./reader-api.ts";
+import { storedTokenCheckRequested } from "./settings-page.ts";
 import { SettingsStore, SettingsStoreLive } from "./settings-store.ts";
 import { checkEnteredToken, checkStoredToken } from "./token-check.ts";
 
@@ -36,16 +37,25 @@ form.addEventListener("submit", (event) => {
   void showCheck(checkEnteredToken(input.value));
 });
 
-void showCheck(
-  SettingsStore.use((store) => store.read).pipe(
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.succeed(""),
-        onSome: (token) => {
-          tokenSet.hidden = false;
-          return checkStoredToken(token);
-        },
-      }),
+const checkStored = () =>
+  showCheck(
+    SettingsStore.use((store) => store.read).pipe(
+      Effect.flatMap(
+        Option.match({
+          onNone: () => Effect.succeed(""),
+          onSome: (token) => {
+            tokenSet.hidden = false;
+            return checkStoredToken(token);
+          },
+        }),
+      ),
     ),
-  ),
-);
+  );
+
+void checkStored();
+
+browser.runtime.onMessage.addListener((message: unknown) => {
+  if (message === storedTokenCheckRequested) {
+    void checkStored();
+  }
+});
