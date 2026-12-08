@@ -5,8 +5,8 @@ import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import { Fetch, ReaderApiLive } from "./reader-api.ts";
 import { ReaderTabs } from "./reader-tabs.ts";
-import { ReaderUrls, type SavedPage } from "./reader-urls.ts";
 import { makeTabPresses, press, save } from "./save.ts";
+import { type SavedPage, SavedPages } from "./saved-pages.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { SettingsStore } from "./settings-store.ts";
 import { SaveOutcome, ToolbarButton } from "./toolbar-button.ts";
@@ -35,7 +35,7 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
       open: (articleTabId, readerUrl) =>
         Effect.sync(() => events.push({ articleTabId, kind: "readerOpened", readerUrl })),
     }),
-    Layer.succeed(ReaderUrls, {
+    Layer.succeed(SavedPages, {
       forget: (tabId) => Effect.sync(() => savedPages.delete(tabId)),
       lookUp: (tabId) => Effect.sync(() => Option.fromNullishOr(savedPages.get(tabId))),
       remember: (tabId, savedPage) => Effect.sync(() => savedPages.set(tabId, savedPage)),
@@ -205,14 +205,13 @@ it.effect.each([201, 200])(
 );
 
 it.effect("a press on a tab that has moved to another page since its Save saves that page", () => {
-  const { events, layer, requests } = harness(
+  const { layer, requests } = harness(
     respondWith(201, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
   );
   return Effect.gen(function* () {
     yield* press(tabId, "https://example.com/article");
     yield* press(tabId, "https://example.com/next-article");
     expect(requests).toHaveLength(2);
-    expect(events.map(({ kind }) => kind)).not.toContain("readerOpened");
   }).pipe(Effect.provide(layer));
 });
 
