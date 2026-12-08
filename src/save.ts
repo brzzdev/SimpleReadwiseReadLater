@@ -60,8 +60,13 @@ export const press = (tabId: number, url: string | undefined) =>
   Effect.gen(function* () {
     const readerTabs = yield* ReaderTabs;
     const readerUrls = yield* ReaderUrls;
-    const savedPage = yield* readerUrls.lookUp(tabId);
-    if (Option.isSome(savedPage) && savedPage.value.pageUrl === url) {
+    const toolbarButton = yield* ToolbarButton;
+    // The browser takes the ✓ off a reloaded tab without telling the extension.
+    const [savedPage, showsSaved] = yield* Effect.all(
+      [readerUrls.lookUp(tabId), toolbarButton.showsSaved(tabId)],
+      { concurrency: "unbounded" },
+    );
+    if (showsSaved && Option.isSome(savedPage) && savedPage.value.pageUrl === url) {
       return yield* readerTabs.open(tabId, savedPage.value.readerUrl);
     }
     yield* save(tabId, url);

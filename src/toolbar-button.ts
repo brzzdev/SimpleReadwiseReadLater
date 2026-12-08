@@ -15,6 +15,7 @@ export class ToolbarButton extends Context.Service<
   {
     readonly clear: (tabId: number) => Effect.Effect<void>;
     readonly show: (tabId: number, outcome: SaveOutcome) => Effect.Effect<void>;
+    readonly showsSaved: (tabId: number) => Effect.Effect<boolean>;
   }
 >()("ToolbarButton") {}
 
@@ -54,5 +55,9 @@ export const ToolbarButtonLive = Layer.sync(ToolbarButton, () => {
   return {
     clear: (tabId) => update(tabId, { path: defaultIcon, tooltip: defaultTooltip }),
     show: (tabId, outcome) => update(tabId, appearanceOf(outcome)),
+    showsSaved: (tabId) =>
+      Effect.promise(() => lastUpdate.then(() => browser.action.getTitle({ tabId }))).pipe(
+        Effect.map((tooltip) => tooltip === appearanceOf(SaveOutcome.Saved()).tooltip),
+      ),
   };
 });

@@ -35,9 +35,8 @@ browser.action.onClicked.addListener((tab) => {
   pressTab(tab.id, tab.url);
 });
 
-// A reload keeps the tab's URL, so only its loading status reports it.
 browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.url === undefined && changeInfo.status !== "loading") {
+  if (changeInfo.url === undefined) {
     return;
   }
   void Effect.runPromise(Effect.andThen(toolbarButton.clear(tabId), readerUrls.forget(tabId)));

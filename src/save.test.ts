@@ -25,6 +25,7 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
   const events: Array<Event> = [];
   const requests: Array<{ readonly init: RequestInit | undefined; readonly input: unknown }> = [];
   const savedPages = new Map<number, SavedPage>();
+  const shownOutcomes = new Map<number, SaveOutcome>();
   const fetch: typeof globalThis.fetch = (input, init) => {
     requests.push({ init, input });
     return respond();
@@ -40,8 +41,17 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
       remember: (tabId, savedPage) => Effect.sync(() => savedPages.set(tabId, savedPage)),
     }),
     Layer.succeed(ToolbarButton, {
-      clear: (tabId) => Effect.sync(() => events.push({ kind: "clear", tabId })),
-      show: (tabId, outcome) => Effect.sync(() => events.push({ kind: "show", outcome, tabId })),
+      clear: (tabId) =>
+        Effect.sync(() => {
+          shownOutcomes.delete(tabId);
+          events.push({ kind: "clear", tabId });
+        }),
+      show: (tabId, outcome) =>
+        Effect.sync(() => {
+          shownOutcomes.set(tabId, outcome);
+          events.push({ kind: "show", outcome, tabId });
+        }),
+      showsSaved: (tabId) => Effect.sync(() => shownOutcomes.get(tabId)?._tag === "Saved"),
     }),
     Layer.succeed(SettingsPage, {
       open: Effect.sync(() => events.push({ kind: "settingsOpened" })),
@@ -55,7 +65,8 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
     }),
     ReaderApiLive.pipe(Layer.provide(Layer.succeed(Fetch, fetch))),
   );
-  return { events, layer, requests };
+  const browserResetsButton = (tabId: number) => shownOutcomes.delete(tabId);
+  return { browserResetsButton, events, layer, requests };
 };
 
 const respondWith =
@@ -202,6 +213,18 @@ it.effect("a press on a tab that has moved to another page since its Save saves 
     yield* press(tabId, "https://example.com/next-article");
     expect(requests).toHaveLength(2);
     expect(events.map(({ kind }) => kind)).not.toContain("readerOpened");
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a press after the browser took the saved ✓ off a reloaded tab saves again", () => {
+  const { browserResetsButton, layer, requests } = harness(
+    respondWith(201, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
+  );
+  return Effect.gen(function* () {
+    yield* press(tabId, "https://example.com/article");
+    browserResetsButton(tabId);
+    yield* press(tabId, "https://example.com/article");
+    expect(requests).toHaveLength(2);
   }).pipe(Effect.provide(layer));
 });
 
