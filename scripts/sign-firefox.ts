@@ -23,6 +23,7 @@ if (changes !== "") {
   process.exit(1);
 }
 
+run("pnpm", ["install", "--frozen-lockfile"]);
 run("pnpm", ["build"]);
 await mkdir(artifactsDir, { recursive: true });
 run("git", ["archive", `--output=${sourceArchive}`, "HEAD"]);

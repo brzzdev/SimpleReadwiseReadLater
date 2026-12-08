@@ -25,11 +25,11 @@ Chrome can't pin the button for you. Without it, a Save from the keyboard shortc
 
 After a rebuild, click the reload icon on the extension's card.
 
-The manifest's `key` gives the extension the ID `hbilkkadnghdagajhmbgjmlieonngffi` wherever `dist/chrome` lives, so a Token saved from one checkout is still there in another. The matching private key is kept out of the repo.
+The manifest's `key` gives the extension the ID `hbilkkadnghdagajhmbgjmlieonngffi` wherever `dist/chrome` lives, so a Token saved from one checkout is still there in another. The matching private key lives in 1Password, never in the repo.
 
 ## Installing in Firefox
 
-Firefox keeps only signed add-ons installed, so `pnpm sign:firefox` submits the build to addons.mozilla.org (AMO) as an unlisted add-on. It refuses to run with uncommitted changes, then builds, packs `HEAD` with `git archive` as the source upload, and writes the signed `.xpi` to `web-ext-artifacts/`. AMO accepts each version once, so bump `version` in `package.json` before signing again.
+Firefox keeps only signed add-ons installed, so `pnpm sign:firefox` submits the build to addons.mozilla.org (AMO) as an unlisted add-on. It refuses to run with uncommitted changes, then installs the locked dependencies, builds, packs `HEAD` with `git archive` as the source upload, and writes the signed `.xpi` to `web-ext-artifacts/`. AMO accepts each version once, so bump `version` in `package.json` before signing again.
 
 It reads AMO API credentials from `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`. With them in 1Password:
 
