@@ -5,8 +5,12 @@ A Chrome and Firefox extension that sends the current tab to the user's Readwise
 ## Language
 
 **Save**:
-The user's single action, a toolbar click or the keyboard shortcut, that sends the current tab's URL to Reader as a **Later** **Document**.
+The user's single action, a toolbar click or the keyboard shortcut on a tab that isn't showing the saved ✓, that sends the current tab's URL to Reader as a **Later** **Document**.
 _Avoid_: Bookmark, clip, add, send
+
+**Open**:
+Showing a saved tab's **Document** in Reader in a new tab, by pressing the toolbar button or the keyboard shortcut again.
+_Avoid_: View, read
 
 **Later**:
 The Reader location for documents set aside to read; every **Save** lands its **Document** there, including one already in the library.

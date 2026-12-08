@@ -4,7 +4,9 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import { Fetch, ReaderApiLive } from "./reader-api.ts";
-import { makeTabSaves, save } from "./save.ts";
+import { ReaderTabs } from "./reader-tabs.ts";
+import { makeTabPresses, press, save } from "./save.ts";
+import { type SavedPage, SavedPages } from "./saved-pages.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { SettingsStore } from "./settings-store.ts";
 import { SaveOutcome, ToolbarButton } from "./toolbar-button.ts";
@@ -14,6 +16,7 @@ const token = "stored-token";
 
 type Event =
   | { readonly kind: "clear"; readonly tabId: number }
+  | { readonly articleTabId: number; readonly kind: "readerOpened"; readonly readerUrl: string }
   | { readonly kind: "settingsOpened" }
   | { readonly kind: "show"; readonly outcome: SaveOutcome; readonly tabId: number }
   | { readonly kind: "tokenRead" };
@@ -21,14 +24,34 @@ type Event =
 const harness = (respond: () => Promise<Response>, stored = Option.some(token)) => {
   const events: Array<Event> = [];
   const requests: Array<{ readonly init: RequestInit | undefined; readonly input: unknown }> = [];
+  const savedPages = new Map<number, SavedPage>();
+  const shownOutcomes = new Map<number, SaveOutcome>();
   const fetch: typeof globalThis.fetch = (input, init) => {
     requests.push({ init, input });
     return respond();
   };
   const layer = Layer.mergeAll(
+    Layer.succeed(ReaderTabs, {
+      open: (articleTabId, readerUrl) =>
+        Effect.sync(() => events.push({ articleTabId, kind: "readerOpened", readerUrl })),
+    }),
+    Layer.succeed(SavedPages, {
+      forget: (tabId) => Effect.sync(() => savedPages.delete(tabId)),
+      lookUp: (tabId) => Effect.sync(() => Option.fromNullishOr(savedPages.get(tabId))),
+      remember: (tabId, savedPage) => Effect.sync(() => savedPages.set(tabId, savedPage)),
+    }),
     Layer.succeed(ToolbarButton, {
-      clear: (tabId) => Effect.sync(() => events.push({ kind: "clear", tabId })),
-      show: (tabId, outcome) => Effect.sync(() => events.push({ kind: "show", outcome, tabId })),
+      clear: (tabId) =>
+        Effect.sync(() => {
+          shownOutcomes.delete(tabId);
+          events.push({ kind: "clear", tabId });
+        }),
+      show: (tabId, outcome) =>
+        Effect.sync(() => {
+          shownOutcomes.set(tabId, outcome);
+          events.push({ kind: "show", outcome, tabId });
+        }),
+      showsSaved: (tabId) => Effect.sync(() => shownOutcomes.get(tabId)?._tag === "Saved"),
     }),
     Layer.succeed(SettingsPage, {
       open: Effect.sync(() => events.push({ kind: "settingsOpened" })),
@@ -42,13 +65,17 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
     }),
     ReaderApiLive.pipe(Layer.provide(Layer.succeed(Fetch, fetch))),
   );
-  return { events, layer, requests };
+  const browserResetsButton = (tabId: number) => shownOutcomes.delete(tabId);
+  return { browserResetsButton, events, layer, requests };
 };
 
 const respondWith =
-  (status: number, headers: Record<string, string> = {}) =>
+  (
+    status: number,
+    { body, headers = {} }: { body?: string | undefined; headers?: Record<string, string> } = {},
+  ) =>
   () =>
-    Promise.resolve(new Response(null, { headers, status }));
+    Promise.resolve(new Response(body, { headers, status }));
 
 it.effect.each(["chrome://extensions/", undefined])(
   "a tab at %s fails as not a web page without reading the token or sending a request",
@@ -118,7 +145,7 @@ it.effect.each([
   {
     answer: "a 429 with Retry-After in seconds",
     reason: "Too many saves, try again in 30 s",
-    respond: respondWith(429, { "Retry-After": "30" }),
+    respond: respondWith(429, { headers: { "Retry-After": "30" } }),
   },
   {
     answer: "a 429 without Retry-After",
@@ -157,6 +184,70 @@ it.effect("a 401 clears the saving outcome and opens Settings", () => {
   }).pipe(Effect.provide(layer));
 });
 
+const readerUrl = "https://read.readwise.io/read/01kabc";
+
+it.effect.each([201, 200])(
+  "a press on a tab a %i saved with a Reader URL opens it and sends no request",
+  (status) => {
+    const { events, layer, requests } = harness(
+      respondWith(status, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
+    );
+    return Effect.gen(function* () {
+      yield* press(tabId, "https://example.com/article");
+      yield* press(tabId, "https://example.com/article");
+      expect(requests).toHaveLength(1);
+      expect(events.slice(-2)).toEqual([
+        { kind: "show", outcome: SaveOutcome.Saved(), tabId },
+        { articleTabId: tabId, kind: "readerOpened", readerUrl },
+      ]);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect("a press on a tab that has moved to another page since its Save saves that page", () => {
+  const { layer, requests } = harness(
+    respondWith(201, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
+  );
+  return Effect.gen(function* () {
+    yield* press(tabId, "https://example.com/article");
+    yield* press(tabId, "https://example.com/next-article");
+    expect(requests).toHaveLength(2);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect("a press after the browser took the saved ✓ off a reloaded tab saves again", () => {
+  const { browserResetsButton, layer, requests } = harness(
+    respondWith(201, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
+  );
+  return Effect.gen(function* () {
+    yield* press(tabId, "https://example.com/article");
+    browserResetsButton(tabId);
+    yield* press(tabId, "https://example.com/article");
+    expect(requests).toHaveLength(2);
+  }).pipe(Effect.provide(layer));
+});
+
+it.effect.each([
+  { answer: "no body", body: undefined },
+  { answer: "a body that isn't JSON", body: "<html>" },
+  { answer: "no url", body: JSON.stringify({ id: "01kabc" }) },
+  { answer: "an http: url", body: JSON.stringify({ url: "http://read.readwise.io/read/01kabc" }) },
+  { answer: "a relative url", body: JSON.stringify({ url: "/read/01kabc" }) },
+])("a 201 with $answer still shows saved, and the next press saves again", ({ body }) => {
+  const { events, layer, requests } = harness(respondWith(201, { body }));
+  return Effect.gen(function* () {
+    yield* press(tabId, "https://example.com/article");
+    yield* press(tabId, "https://example.com/article");
+    expect(requests).toHaveLength(2);
+    expect(events.filter(({ kind }) => kind !== "tokenRead")).toEqual([
+      { kind: "show", outcome: SaveOutcome.Saving(), tabId },
+      { kind: "show", outcome: SaveOutcome.Saved(), tabId },
+      { kind: "show", outcome: SaveOutcome.Saving(), tabId },
+      { kind: "show", outcome: SaveOutcome.Saved(), tabId },
+    ]);
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("a newer Save on a tab replaces one still waiting for Readwise", () => {
   const responses = [
     new Promise<Response>(() => {}),
@@ -164,10 +255,10 @@ it.effect("a newer Save on a tab replaces one still waiting for Readwise", () =>
   ];
   const { events, layer, requests } = harness(() => responses.shift() ?? respondWith(500)());
   return Effect.gen(function* () {
-    const saveTab = yield* makeTabSaves;
-    saveTab(tabId, "https://example.com/article");
+    const pressTab = yield* makeTabPresses;
+    pressTab(tabId, "https://example.com/article");
     yield* TestClock.adjust("5 seconds");
-    saveTab(tabId, "https://example.com/article");
+    pressTab(tabId, "https://example.com/article");
     yield* TestClock.adjust("15 seconds");
     expect(requests).toHaveLength(2);
     expect(requests[0]?.init?.signal?.aborted).toBe(true);

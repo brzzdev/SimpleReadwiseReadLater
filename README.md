@@ -1,6 +1,6 @@
 # Simple Read Later for Readwise
 
-A Chrome and Firefox extension that saves the current tab to Readwise Reader as **Later** in one click, or with Alt+Shift+S (Option+Shift+S on macOS).
+A Chrome and Firefox extension that saves the current tab to Readwise Reader as **Later** in one click, or with Alt+Shift+S (Option+Shift+S on macOS); pressing either again on a saved tab opens the **Document** in Reader.
 
 ## Building
 

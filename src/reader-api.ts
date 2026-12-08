@@ -3,6 +3,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 export class RateLimited extends Data.TaggedError("RateLimited")<{
   readonly retryAfterSeconds: Option.Option<number>;
@@ -22,7 +23,10 @@ export class ReaderApi extends Context.Service<
   ReaderApi,
   {
     readonly checkToken: (token: string) => Effect.Effect<void, ReaderError>;
-    readonly save: (url: string, token: string) => Effect.Effect<void, ReaderError | UrlRejected>;
+    readonly save: (
+      url: string,
+      token: string,
+    ) => Effect.Effect<Option.Option<string>, ReaderError | UrlRejected>;
   }
 >()("ReaderApi") {}
 
@@ -30,6 +34,10 @@ const authUrl = "https://readwise.io/api/v2/auth/";
 const responseTimeout = "15 seconds";
 const savedUsing = "Simple Read Later";
 const saveUrl = "https://readwise.io/api/v3/save/";
+
+const decodeSavedDocument = Schema.decodeUnknownOption(Schema.Struct({ url: Schema.String }));
+
+const isHttpsUrl = (url: string) => URL.parse(url)?.protocol === "https:";
 
 const parseRetryAfter = (header: string | null): Option.Option<number> =>
   header !== null && /^\d+$/.test(header.trim()) ? Option.some(Number(header)) : Option.none();
@@ -49,11 +57,25 @@ const failureOf = (response: Response): Effect.Effect<never, ReaderError> => {
   }
 };
 
-const fromSaveResponse = (response: Response): Effect.Effect<void, ReaderError | UrlRejected> => {
+const readerUrlOf = (response: Response): Effect.Effect<Option.Option<string>> =>
+  Effect.tryPromise((): Promise<unknown> => response.json()).pipe(
+    Effect.timeout(responseTimeout),
+    Effect.map((body) =>
+      decodeSavedDocument(body).pipe(
+        Option.map(({ url }) => url),
+        Option.filter(isHttpsUrl),
+      ),
+    ),
+    Effect.orElseSucceed(() => Option.none()),
+  );
+
+const fromSaveResponse = (
+  response: Response,
+): Effect.Effect<Option.Option<string>, ReaderError | UrlRejected> => {
   switch (response.status) {
     case 200:
     case 201:
-      return Effect.void;
+      return readerUrlOf(response);
     case 400:
       return Effect.fail(new UrlRejected());
     default:
