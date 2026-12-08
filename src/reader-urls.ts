@@ -4,14 +4,16 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-const decodeReaderUrl = Schema.decodeUnknownOption(Schema.String);
+const SavedPage = Schema.Struct({ pageUrl: Schema.String, readerUrl: Schema.String });
+export type SavedPage = typeof SavedPage.Type;
+const decodeSavedPage = Schema.decodeUnknownOption(SavedPage);
 
 export class ReaderUrls extends Context.Service<
   ReaderUrls,
   {
     readonly forget: (tabId: number) => Effect.Effect<void>;
-    readonly lookUp: (tabId: number) => Effect.Effect<Option.Option<string>>;
-    readonly remember: (tabId: number, readerUrl: string) => Effect.Effect<void>;
+    readonly lookUp: (tabId: number) => Effect.Effect<Option.Option<SavedPage>>;
+    readonly remember: (tabId: number, savedPage: SavedPage) => Effect.Effect<void>;
   }
 >()("ReaderUrls") {}
 
@@ -21,8 +23,8 @@ export const ReaderUrlsLive = Layer.succeed(ReaderUrls, {
   forget: (tabId) => Effect.promise(() => browser.storage.session.remove(keyOf(tabId))),
   lookUp: (tabId) =>
     Effect.promise(() => browser.storage.session.get(keyOf(tabId))).pipe(
-      Effect.map((stored) => decodeReaderUrl(stored[keyOf(tabId)])),
+      Effect.map((stored) => decodeSavedPage(stored[keyOf(tabId)])),
     ),
-  remember: (tabId, readerUrl) =>
-    Effect.promise(() => browser.storage.session.set({ [keyOf(tabId)]: readerUrl })),
+  remember: (tabId, savedPage) =>
+    Effect.promise(() => browser.storage.session.set({ [keyOf(tabId)]: savedPage })),
 });
