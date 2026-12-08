@@ -21,7 +21,7 @@ pnpm build
 2. Click **Load unpacked** and choose `dist/chrome`.
 3. Pin the button: open the puzzle-piece **Extensions** menu in the toolbar and click the pin next to Simple Read Later for Readwise.
 
-Chrome can't pin the button for you. Without it, a Save from the keyboard shortcut still happens, but its badge has nowhere to show.
+Chrome can't pin the button for you. Without it, a Save from the keyboard shortcut still happens, but its Save outcome has nowhere to show.
 
 After a rebuild, click the reload icon on the extension's card.
 

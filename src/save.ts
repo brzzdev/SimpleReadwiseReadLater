@@ -1,10 +1,10 @@
 import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
 import * as Option from "effect/Option";
-import { Badge, SaveOutcome } from "./badge.ts";
 import { ReaderApi } from "./reader-api.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { SettingsStore } from "./settings-store.ts";
+import { SaveOutcome, ToolbarButton } from "./toolbar-button.ts";
 
 const webProtocols = new Set(["http:", "https:"]);
 
@@ -12,9 +12,9 @@ const isWebPage = (url: string) => webProtocols.has(URL.parse(url)?.protocol ?? 
 
 export const save = (tabId: number, url: string | undefined) =>
   Effect.gen(function* () {
-    const badge = yield* Badge;
+    const toolbarButton = yield* ToolbarButton;
     if (url === undefined || !isWebPage(url)) {
-      return yield* badge.show(
+      return yield* toolbarButton.show(
         tabId,
         SaveOutcome.Failed({ reason: "Only web pages can be saved" }),
       );
@@ -26,10 +26,10 @@ export const save = (tabId: number, url: string | undefined) =>
       return yield* settingsPage.open;
     }
     const api = yield* ReaderApi;
-    const failed = (reason: string) => badge.show(tabId, SaveOutcome.Failed({ reason }));
-    yield* badge.show(tabId, SaveOutcome.Saving());
+    const failed = (reason: string) => toolbarButton.show(tabId, SaveOutcome.Failed({ reason }));
+    yield* toolbarButton.show(tabId, SaveOutcome.Saving());
     yield* api.save(url, token.value).pipe(
-      Effect.andThen(badge.show(tabId, SaveOutcome.Saved())),
+      Effect.andThen(toolbarButton.show(tabId, SaveOutcome.Saved())),
       Effect.catchTags({
         RateLimited: ({ retryAfterSeconds }) =>
           failed(
@@ -39,7 +39,7 @@ export const save = (tabId: number, url: string | undefined) =>
             }),
           ),
         ServerError: ({ status }) => failed(`Readwise error (${status})`),
-        Unauthorised: () => badge.clear(tabId).pipe(Effect.andThen(settingsPage.open)),
+        Unauthorised: () => toolbarButton.clear(tabId).pipe(Effect.andThen(settingsPage.open)),
         Unreachable: () => failed("Couldn't reach Readwise"),
         UrlRejected: () => failed("Reader couldn't save this URL"),
       }),
