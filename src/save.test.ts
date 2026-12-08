@@ -13,9 +13,9 @@ const tabId = 7;
 const token = "stored-token";
 
 type Event =
-  | { readonly kind: "show"; readonly outcome: SaveOutcome; readonly tabId: number }
   | { readonly kind: "clear"; readonly tabId: number }
   | { readonly kind: "settingsOpened" }
+  | { readonly kind: "show"; readonly outcome: SaveOutcome; readonly tabId: number }
   | { readonly kind: "tokenRead" };
 
 const harness = (respond: () => Promise<Response>, stored = Option.some(token)) => {

@@ -35,13 +35,16 @@ export const ToolbarButtonLive = Layer.sync(ToolbarButton, () => {
   const defaultTooltip = action?.default_title ?? "";
   // Icons load asynchronously, so each update waits for the last to land, or an older one could win.
   let lastUpdate: Promise<unknown> = Promise.resolve();
-  const update = (tabId: number, path: browser.action._SetIconDetails["path"], title: string) =>
+  const update = (
+    tabId: number,
+    { path, tooltip }: { path: browser.action._SetIconDetails["path"]; tooltip: string },
+  ) =>
     Effect.promise(() => {
       lastUpdate = lastUpdate
         .then(() =>
           Promise.all([
             browser.action.setIcon({ path, tabId }),
-            browser.action.setTitle({ tabId, title }),
+            browser.action.setTitle({ tabId, title: tooltip }),
           ]),
         )
         // A tab closed mid-Save rejects these calls, and there is nothing left to show.
@@ -49,10 +52,7 @@ export const ToolbarButtonLive = Layer.sync(ToolbarButton, () => {
       return lastUpdate;
     });
   return {
-    clear: (tabId) => update(tabId, defaultIcon, defaultTooltip),
-    show: (tabId, outcome) => {
-      const { path, tooltip } = appearanceOf(outcome);
-      return update(tabId, path, tooltip);
-    },
+    clear: (tabId) => update(tabId, { path: defaultIcon, tooltip: defaultTooltip }),
+    show: (tabId, outcome) => update(tabId, appearanceOf(outcome)),
   };
 });
