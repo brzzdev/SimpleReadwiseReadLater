@@ -29,30 +29,30 @@ export const appearanceOf = SaveOutcome.$match({
   Saving: () => ({ path: iconPaths("saving"), tooltip: "Saving…" }),
 });
 
-// A tab closed mid-Save rejects these calls, and there is nothing left to show.
-const ignoringClosedTabs = (update: () => Promise<unknown>) =>
-  Effect.tryPromise(update).pipe(Effect.ignoreCause);
-
 export const ToolbarButtonLive = Layer.sync(ToolbarButton, () => {
   const { action } = browser.runtime.getManifest();
   const defaultIcon = action?.default_icon;
   const defaultTooltip = action?.default_title ?? "";
+  // Icons load asynchronously, so each update waits for the last to land, or an older one could win.
+  let lastUpdate: Promise<unknown> = Promise.resolve();
+  const update = (tabId: number, path: browser.action._SetIconDetails["path"], title: string) =>
+    Effect.promise(() => {
+      lastUpdate = lastUpdate
+        .then(() =>
+          Promise.all([
+            browser.action.setIcon({ path, tabId }),
+            browser.action.setTitle({ tabId, title }),
+          ]),
+        )
+        // A tab closed mid-Save rejects these calls, and there is nothing left to show.
+        .catch(() => undefined);
+      return lastUpdate;
+    });
   return {
-    clear: (tabId) =>
-      ignoringClosedTabs(() =>
-        Promise.all([
-          browser.action.setIcon({ path: defaultIcon, tabId }),
-          browser.action.setTitle({ tabId, title: defaultTooltip }),
-        ]),
-      ),
+    clear: (tabId) => update(tabId, defaultIcon, defaultTooltip),
     show: (tabId, outcome) => {
       const { path, tooltip } = appearanceOf(outcome);
-      return ignoringClosedTabs(() =>
-        Promise.all([
-          browser.action.setIcon({ path, tabId }),
-          browser.action.setTitle({ tabId, title: tooltip }),
-        ]),
-      );
+      return update(tabId, path, tooltip);
     },
   };
 });
