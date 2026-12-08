@@ -25,7 +25,23 @@ Chrome can't pin the button for you. Without it, a Save from the keyboard shortc
 
 After a rebuild, click the reload icon on the extension's card.
 
-## Loading in Firefox
+The manifest's `key` gives the extension the ID `hbilkkadnghdagajhmbgjmlieonngffi` wherever `dist/chrome` lives, so a Token saved from one checkout is still there in another. The matching private key lives in 1Password, never in the repo.
+
+## Installing in Firefox
+
+Firefox keeps only signed add-ons installed, so `pnpm sign:firefox` submits the build to addons.mozilla.org (AMO) as an unlisted add-on. It refuses to run with uncommitted changes, then installs the locked dependencies, builds, packs `HEAD` with `git archive` as the source upload, and writes the signed `.xpi` to `web-ext-artifacts/`. AMO accepts each version once, so bump `version` in `package.json` before signing again.
+
+It reads AMO API credentials from `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`. With them in 1Password:
+
+```sh
+WEB_EXT_API_KEY='op://Dev/Firefox Developer/username' \
+WEB_EXT_API_SECRET='op://Dev/Firefox Developer/password' \
+op run -- pnpm sign:firefox
+```
+
+Install the `.xpi` from `about:addons`: open the gear menu and choose **Install Add-on From File…**.
+
+## Developing in Firefox
 
 Either run it in a throwaway profile:
 
@@ -36,3 +52,15 @@ pnpm exec web-ext run --source-dir dist/firefox
 Or load it into your own profile until the next restart: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and choose `dist/firefox/manifest.json`.
 
 Firefox places the button on the toolbar by default.
+
+## Building from the source archive
+
+For AMO reviewers. The signed builds are made on macOS 27.2 with Node 26 and pnpm 12.26.0, which Corepack installs from `packageManager` in `package.json`. Node 26 no longer bundles Corepack, so install it first. From the unpacked source archive:
+
+```sh
+npm install --global corepack
+corepack enable
+pnpm install --frozen-lockfile --ignore-scripts && pnpm build
+```
+
+`--ignore-scripts` skips installing the Git hooks, which fails outside a Git checkout. The build bundles `src/` with esbuild, unminified, and writes the add-on to `dist/firefox`.
