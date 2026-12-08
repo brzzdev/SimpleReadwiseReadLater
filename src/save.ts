@@ -2,6 +2,8 @@ import * as Effect from "effect/Effect";
 import * as FiberMap from "effect/FiberMap";
 import * as Option from "effect/Option";
 import { ReaderApi } from "./reader-api.ts";
+import { ReaderTabs } from "./reader-tabs.ts";
+import { ReaderUrls } from "./reader-urls.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { SettingsStore } from "./settings-store.ts";
 import { SaveOutcome, ToolbarButton } from "./toolbar-button.ts";
@@ -26,9 +28,14 @@ export const save = (tabId: number, url: string | undefined) =>
       return yield* settingsPage.open;
     }
     const api = yield* ReaderApi;
+    const readerUrls = yield* ReaderUrls;
     const failed = (reason: string) => toolbarButton.show(tabId, SaveOutcome.Failed({ reason }));
+    yield* readerUrls.forget(tabId);
     yield* toolbarButton.show(tabId, SaveOutcome.Saving());
     yield* api.save(url, token.value).pipe(
+      Effect.flatMap((readerUrl) =>
+        Option.isSome(readerUrl) ? readerUrls.remember(tabId, readerUrl.value) : Effect.void,
+      ),
       Effect.andThen(toolbarButton.show(tabId, SaveOutcome.Saved())),
       Effect.catchTags({
         RateLimited: ({ retryAfterSeconds }) =>
@@ -46,9 +53,18 @@ export const save = (tabId: number, url: string | undefined) =>
     );
   });
 
-export const makeTabSaves = Effect.map(
-  FiberMap.makeRuntime<Effect.Services<ReturnType<typeof save>>, number>(),
+export const press = (tabId: number, url: string | undefined) =>
+  Effect.gen(function* () {
+    const readerUrl = yield* (yield* ReaderUrls).lookUp(tabId);
+    if (Option.isSome(readerUrl)) {
+      return yield* (yield* ReaderTabs).open(tabId, readerUrl.value);
+    }
+    yield* save(tabId, url);
+  });
+
+export const makeTabPresses = Effect.map(
+  FiberMap.makeRuntime<Effect.Services<ReturnType<typeof press>>, number>(),
   (run) => (tabId: number, url: string | undefined) => {
-    run(tabId, save(tabId, url));
+    run(tabId, press(tabId, url));
   },
 );

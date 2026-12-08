@@ -25,7 +25,7 @@ const iconPaths = (name: "failed" | "saved" | "saving") => ({
 
 export const appearanceOf = SaveOutcome.$match({
   Failed: ({ reason }) => ({ path: iconPaths("failed"), tooltip: reason }),
-  Saved: () => ({ path: iconPaths("saved"), tooltip: "Saved to Later" }),
+  Saved: () => ({ path: iconPaths("saved"), tooltip: "Saved to Later. Click to open in Reader." }),
   Saving: () => ({ path: iconPaths("saving"), tooltip: "Saving…" }),
 });
 
