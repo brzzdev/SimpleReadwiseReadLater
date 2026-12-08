@@ -6,13 +6,18 @@ const artifactsDir = "web-ext-artifacts";
 const sourceArchive = `${artifactsDir}/source-${packageJson.version}.zip`;
 
 const run = (command: string, args: readonly string[]) => {
-  const { status } = spawnSync(command, args, { stdio: "inherit" });
+  const { error, status } = spawnSync(command, args, { stdio: "inherit" });
+  if (error) {
+    throw error;
+  }
   if (status !== 0) {
     process.exit(status ?? 1);
   }
 };
 
-const changes = execFileSync("git", ["status", "--porcelain"], { encoding: "utf8" });
+const changes = execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], {
+  encoding: "utf8",
+});
 if (changes !== "") {
   console.error(`Commit your changes first, so the source archive matches the build:\n${changes}`);
   process.exit(1);
