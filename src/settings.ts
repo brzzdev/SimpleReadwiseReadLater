@@ -18,6 +18,7 @@ const button = element("check-token", HTMLButtonElement);
 const form = element("token-form", HTMLFormElement);
 const input = element("token", HTMLInputElement);
 const openAfterSaving = element("open-after-saving", HTMLInputElement);
+const openAfterSavingError = element("open-after-saving-error", HTMLParagraphElement);
 const result = element("check-result", HTMLParagraphElement);
 const tokenSet = element("token-set", HTMLParagraphElement);
 
@@ -25,14 +26,30 @@ const services = Layer.mergeAll(ReaderApiLive, SettingsStoreLive);
 
 const store = Effect.runSync(SettingsStore.pipe(Effect.provide(SettingsStoreLive)));
 
-void Effect.runPromise(store.readOpenAfterSaving).then((enabled) => {
-  openAfterSaving.checked = enabled;
-  openAfterSaving.disabled = false;
-});
+const loadOpenAfterSaving = async () => {
+  try {
+    openAfterSaving.checked = await Effect.runPromise(store.readOpenAfterSaving);
+    openAfterSaving.disabled = false;
+  } catch {
+    openAfterSavingError.textContent = "Couldn't load this setting. Reload Settings to try again.";
+  }
+};
 
-openAfterSaving.addEventListener("change", () => {
-  void Effect.runPromise(store.writeOpenAfterSaving(openAfterSaving.checked));
-});
+const saveOpenAfterSaving = async () => {
+  const enabled = openAfterSaving.checked;
+  openAfterSaving.disabled = true;
+  openAfterSavingError.textContent = "";
+  try {
+    await Effect.runPromise(store.writeOpenAfterSaving(enabled));
+  } catch {
+    openAfterSaving.checked = !enabled;
+    openAfterSavingError.textContent = "Couldn't save this setting. Try again.";
+  } finally {
+    openAfterSaving.disabled = false;
+  }
+};
+
+openAfterSaving.addEventListener("change", () => void saveOpenAfterSaving());
 
 const showCheck = async (check: Effect.Effect<string, never, ReaderApi | SettingsStore>) => {
   button.disabled = true;
@@ -65,6 +82,7 @@ const checkStored = () =>
   );
 
 void checkStored();
+void loadOpenAfterSaving();
 
 browser.runtime.onMessage.addListener((message: unknown) => {
   if (message === storedTokenCheckRequested) {
