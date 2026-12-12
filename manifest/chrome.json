@@ -2,5 +2,6 @@
   "background": {
     "service_worker": "background.js"
   },
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqifxya/yD6taAPaCCqzefI16cXsMHK1H9wd1jj7MK1kqzvfncfyN/rDck7ohgglPOUjdNlxTo74y0/mH19JK5/OWseNhYVL/R/uDnX0vm5Xgx3VXjTqxYatVEKw0eWXEtTD3Eyl88Lxu8FKR2ax+P4WvyRqHLiv877utTLTnPLvf5IY0D2dUcTChw7MS+CYjFHWp2nsevVeNPlrU1b6hy/lrGMa/REChJ6FOwz3gsg4Pya5AJqvg7+OYFc4+htCOlXreXurlgQV4/8anHFz7XRzAfkfqMvKnCGQ4biP0k79SVGuFO4ehVuT3CE0DnFjvAoOKdzrWroxXfczJ52QM9QIDAQAB",
   "minimum_chrome_version": "148"
 }
