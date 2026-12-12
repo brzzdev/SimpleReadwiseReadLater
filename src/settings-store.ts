@@ -4,7 +4,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-const openAfterSavingKey = "openAfterSaving";
+export const openAfterSavingKey = "openAfterSaving";
 const StoredSettings = Schema.Struct({ token: Schema.NonEmptyString });
 const decodeSettings = Schema.decodeUnknownOption(StoredSettings);
 

@@ -3,7 +3,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import { type ReaderApi, ReaderApiLive } from "./reader-api.ts";
 import { storedTokenCheckRequested } from "./settings-page.ts";
-import { SettingsStore, SettingsStoreLive } from "./settings-store.ts";
+import { openAfterSavingKey, SettingsStore, SettingsStoreLive } from "./settings-store.ts";
 import { checkEnteredToken, checkStoredToken } from "./token-check.ts";
 
 const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
@@ -26,12 +26,35 @@ const services = Layer.mergeAll(ReaderApiLive, SettingsStoreLive);
 
 const store = Effect.runSync(SettingsStore.pipe(Effect.provide(SettingsStoreLive)));
 
+let storedOpenAfterSaving: boolean | undefined;
+
+const showOpenAfterSaving = (enabled: boolean) => {
+  if (storedOpenAfterSaving === undefined) {
+    openAfterSaving.disabled = false;
+  }
+  storedOpenAfterSaving = enabled;
+  openAfterSaving.checked = enabled;
+  openAfterSavingError.textContent = "";
+};
+
+browser.storage.sync.onChanged.addListener((changes) => {
+  const change = changes[openAfterSavingKey];
+  if (change !== undefined) {
+    showOpenAfterSaving(change.newValue === true);
+  }
+});
+
 const loadOpenAfterSaving = async () => {
   try {
-    openAfterSaving.checked = await Effect.runPromise(store.readOpenAfterSaving);
-    openAfterSaving.disabled = false;
+    const enabled = await Effect.runPromise(store.readOpenAfterSaving);
+    if (storedOpenAfterSaving === undefined) {
+      showOpenAfterSaving(enabled);
+    }
   } catch {
-    openAfterSavingError.textContent = "Couldn't load this setting. Reload Settings to try again.";
+    if (storedOpenAfterSaving === undefined) {
+      openAfterSavingError.textContent =
+        "Couldn't load this setting. Reload Settings to try again.";
+    }
   }
 };
 
@@ -42,7 +65,7 @@ const saveOpenAfterSaving = async () => {
   try {
     await Effect.runPromise(store.writeOpenAfterSaving(enabled));
   } catch {
-    openAfterSaving.checked = !enabled;
+    openAfterSaving.checked = storedOpenAfterSaving ?? false;
     openAfterSavingError.textContent = "Couldn't save this setting. Try again.";
   } finally {
     openAfterSaving.disabled = false;
