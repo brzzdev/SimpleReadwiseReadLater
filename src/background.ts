@@ -3,7 +3,7 @@ import * as Layer from "effect/Layer";
 import * as Scope from "effect/Scope";
 import { ReaderApiLive } from "./reader-api.ts";
 import { ReaderTabsLive } from "./reader-tabs.ts";
-import { makeTabPresses } from "./save.ts";
+import { makeTabPresses, tabUpdated } from "./save.ts";
 import { SavedPages, SavedPagesLive } from "./saved-pages.ts";
 import { SettingsPageLive } from "./settings-page.ts";
 import { SettingsStoreLive } from "./settings-store.ts";
@@ -18,12 +18,11 @@ const services = Layer.mergeAll(
   ToolbarButtonLive,
 );
 
-const { pressTab, savedPages, toolbarButton } = Effect.runSync(
+const { pressTab, run } = Effect.runSync(
   Effect.gen(function* () {
     return {
       pressTab: yield* makeTabPresses,
-      savedPages: yield* SavedPages,
-      toolbarButton: yield* ToolbarButton,
+      run: Effect.runPromiseWith(yield* Effect.context<SavedPages | ToolbarButton>()),
     };
   }).pipe(Effect.provide(services), Scope.provide(Scope.makeUnsafe())),
 );
@@ -36,12 +35,14 @@ browser.action.onClicked.addListener((tab) => {
 });
 
 browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
-  if (changeInfo.url === undefined) {
-    return;
-  }
-  void Effect.runPromise(Effect.andThen(toolbarButton.clear(tabId), savedPages.forget(tabId)));
+  // Firefox can omit the URL from onUpdated even when activeTab grants access through tabs.get.
+  const currentUrl = Effect.tryPromise(() => browser.tabs.get(tabId)).pipe(
+    Effect.map((tab) => tab.url),
+    Effect.orElseSucceed(() => undefined),
+  );
+  void run(tabUpdated(tabId, changeInfo, currentUrl));
 });
 
 browser.tabs.onRemoved.addListener((tabId) => {
-  void Effect.runPromise(savedPages.forget(tabId));
+  void run(SavedPages.use((pages) => pages.forget(tabId)));
 });

@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import { Fetch, ReaderApiLive } from "./reader-api.ts";
 import { ReaderTabs } from "./reader-tabs.ts";
-import { makeTabPresses, press, save } from "./save.ts";
+import { makeTabPresses, press, save, tabUpdated } from "./save.ts";
 import { type SavedPage, SavedPages } from "./saved-pages.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { SettingsStore } from "./settings-store.ts";
@@ -219,6 +219,26 @@ it.effect.each([
       yield* press(tabId, "https://example.com/article");
       expect(events.slice(beforeSecondPress)).toEqual([opened]);
       expect(requests).toHaveLength(1);
+    }).pipe(Effect.provide(layer));
+  },
+);
+
+it.effect.each([JSON.stringify({ url: readerUrl }), undefined])(
+  "a Firefox completion clears the ✓ only on a confirmed URL change after a Save returning %s",
+  (body) => {
+    const { events, layer } = harness(respondWith(201, { body }));
+    const url = "https://example.com/article";
+    const complete = { status: "complete" };
+    return Effect.gen(function* () {
+      yield* press(tabId, url);
+      const savedPages = yield* SavedPages;
+      const afterSave = events.length;
+      yield* tabUpdated(tabId, complete, Effect.succeed(undefined));
+      yield* tabUpdated(tabId, complete, Effect.succeed(url));
+      expect(events.slice(afterSave)).toEqual([]);
+      yield* tabUpdated(tabId, complete, Effect.succeed(`${url}#section`));
+      expect(events.slice(afterSave)).toEqual([{ kind: "clear", tabId }]);
+      expect(yield* savedPages.lookUp(tabId)).toEqual(Option.none());
     }).pipe(Effect.provide(layer));
   },
 );

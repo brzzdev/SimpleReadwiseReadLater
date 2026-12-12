@@ -4,7 +4,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-const SavedPage = Schema.Struct({ pageUrl: Schema.String, readerUrl: Schema.String });
+const SavedPage = Schema.Struct({
+  pageUrl: Schema.String,
+  readerUrl: Schema.optional(Schema.String),
+});
 export type SavedPage = typeof SavedPage.Type;
 const decodeSavedPage = Schema.decodeUnknownOption(SavedPage);
 
