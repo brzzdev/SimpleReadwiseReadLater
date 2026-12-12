@@ -15,7 +15,7 @@
         max-width: 36rem;
         padding: 0 1rem;
       }
-      input {
+      #token {
         box-sizing: border-box;
         font: inherit;
         width: 100%;
@@ -42,5 +42,10 @@
       <button id="check-token" type="submit">Check token</button>
     </form>
     <p id="check-result" role="status"></p>
+    <label>
+      <input disabled id="open-after-saving" type="checkbox" />
+      Open in Reader after saving
+    </label>
+    <p id="open-after-saving-error" role="alert"></p>
   </body>
 </html>

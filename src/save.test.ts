@@ -21,7 +21,10 @@ type Event =
   | { readonly kind: "show"; readonly outcome: SaveOutcome; readonly tabId: number }
   | { readonly kind: "tokenRead" };
 
-const harness = (respond: () => Promise<Response>, stored = Option.some(token)) => {
+const harness = (
+  respond: () => Promise<Response>,
+  { openAfterSaving = false, stored = Option.some(token) } = {},
+) => {
   const events: Array<Event> = [];
   const requests: Array<{ readonly init: RequestInit | undefined; readonly input: unknown }> = [];
   const savedPages = new Map<number, SavedPage>();
@@ -61,7 +64,9 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(token)) 
         events.push({ kind: "tokenRead" });
         return stored;
       }),
+      readOpenAfterSaving: Effect.succeed(openAfterSaving),
       write: () => Effect.die("a Save never writes the token"),
+      writeOpenAfterSaving: () => Effect.die("a Save never changes the setting"),
     }),
     ReaderApiLive.pipe(Layer.provide(Layer.succeed(Fetch, fetch))),
   );
@@ -96,7 +101,10 @@ it.effect.each(["chrome://extensions/", undefined])(
 );
 
 it.effect("with no token stored, a Save opens Settings and sends no request or outcome", () => {
-  const { events, layer, requests } = harness(respondWith(201), Option.none());
+  const { events, layer, requests } = harness(respondWith(201), {
+    openAfterSaving: true,
+    stored: Option.none(),
+  });
   return Effect.gen(function* () {
     yield* save(tabId, "https://example.com/article");
     expect(events).toEqual([{ kind: "tokenRead" }, { kind: "settingsOpened" }]);
@@ -160,7 +168,7 @@ it.effect.each([
     respond: () => Promise.reject(new TypeError("Failed to fetch")),
   },
 ])("a Save answered by $answer shows saving, then fails with $reason", ({ reason, respond }) => {
-  const { events, layer } = harness(respond);
+  const { events, layer } = harness(respond, { openAfterSaving: true });
   return Effect.gen(function* () {
     yield* save(tabId, "https://example.com/article");
     expect(events).toEqual([
@@ -172,7 +180,7 @@ it.effect.each([
 });
 
 it.effect("a 401 clears the saving outcome and opens Settings", () => {
-  const { events, layer } = harness(respondWith(401));
+  const { events, layer } = harness(respondWith(401), { openAfterSaving: true });
   return Effect.gen(function* () {
     yield* save(tabId, "https://example.com/article");
     expect(events).toEqual([
@@ -186,20 +194,31 @@ it.effect("a 401 clears the saving outcome and opens Settings", () => {
 
 const readerUrl = "https://read.readwise.io/read/01kabc";
 
-it.effect.each([201, 200])(
-  "a press on a tab a %i saved with a Reader URL opens it and sends no request",
-  (status) => {
+const opened = { articleTabId: tabId, kind: "readerOpened", readerUrl };
+
+it.effect.each([
+  { afterSave: [], openAfterSaving: false, status: 200 },
+  { afterSave: [], openAfterSaving: false, status: 201 },
+  { afterSave: [opened], openAfterSaving: true, status: 200 },
+  { afterSave: [opened], openAfterSaving: true, status: 201 },
+])(
+  "a $status with openAfterSaving=$openAfterSaving honours the setting and the next press opens Reader without another Save",
+  ({ afterSave, openAfterSaving, status }) => {
     const { events, layer, requests } = harness(
       respondWith(status, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
+      { openAfterSaving },
     );
     return Effect.gen(function* () {
       yield* press(tabId, "https://example.com/article");
-      yield* press(tabId, "https://example.com/article");
-      expect(requests).toHaveLength(1);
-      expect(events.slice(-2)).toEqual([
+      expect(events.filter(({ kind }) => kind !== "tokenRead")).toEqual([
+        { kind: "show", outcome: SaveOutcome.Saving(), tabId },
         { kind: "show", outcome: SaveOutcome.Saved(), tabId },
-        { articleTabId: tabId, kind: "readerOpened", readerUrl },
+        ...afterSave,
       ]);
+      const beforeSecondPress = events.length;
+      yield* press(tabId, "https://example.com/article");
+      expect(events.slice(beforeSecondPress)).toEqual([opened]);
+      expect(requests).toHaveLength(1);
     }).pipe(Effect.provide(layer));
   },
 );
@@ -234,7 +253,9 @@ it.effect.each([
   { answer: "an http: url", body: JSON.stringify({ url: "http://read.readwise.io/read/01kabc" }) },
   { answer: "a relative url", body: JSON.stringify({ url: "/read/01kabc" }) },
 ])("a 201 with $answer still shows saved, and the next press saves again", ({ body }) => {
-  const { events, layer, requests } = harness(respondWith(201, { body }));
+  const { events, layer, requests } = harness(respondWith(201, { body }), {
+    openAfterSaving: true,
+  });
   return Effect.gen(function* () {
     yield* press(tabId, "https://example.com/article");
     yield* press(tabId, "https://example.com/article");
