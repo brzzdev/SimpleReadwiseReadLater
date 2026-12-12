@@ -32,9 +32,10 @@ export const save = (tabId: number, url: string | undefined) =>
     const failed = (reason: string) => toolbarButton.show(tabId, SaveOutcome.Failed({ reason }));
     const saved = (readerUrl: Option.Option<string>) =>
       Effect.gen(function* () {
-        if (Option.isSome(readerUrl)) {
-          yield* savedPages.remember(tabId, { pageUrl: url, readerUrl: readerUrl.value });
-        }
+        yield* savedPages.remember(tabId, {
+          pageUrl: url,
+          readerUrl: Option.getOrUndefined(readerUrl),
+        });
         yield* toolbarButton.show(tabId, SaveOutcome.Saved());
         if (Option.isSome(readerUrl) && (yield* store.readOpenAfterSaving)) {
           const readerTabs = yield* ReaderTabs;
@@ -73,10 +74,33 @@ export const press = (tabId: number, url: string | undefined) =>
       [savedPages.lookUp(tabId), toolbarButton.showsSaved(tabId)],
       { concurrency: "unbounded" },
     );
-    if (showsSaved && Option.isSome(savedPage) && savedPage.value.pageUrl === url) {
-      return yield* readerTabs.open(tabId, savedPage.value.readerUrl);
+    const page = Option.getOrUndefined(savedPage);
+    if (showsSaved && page?.readerUrl !== undefined && page.pageUrl === url) {
+      return yield* readerTabs.open(tabId, page.readerUrl);
     }
     yield* save(tabId, url);
+  });
+
+export const tabUpdated = (
+  tabId: number,
+  changeInfo: browser.tabs._OnUpdatedChangeInfo,
+  currentUrl: Effect.Effect<string | undefined>,
+) =>
+  Effect.gen(function* () {
+    const savedPages = yield* SavedPages;
+    if (changeInfo.url === undefined) {
+      const page = yield* savedPages.lookUp(tabId);
+      if (Option.isNone(page)) {
+        return;
+      }
+      const url = yield* currentUrl;
+      if (!url || url === page.value.pageUrl) {
+        return;
+      }
+    }
+    const toolbarButton = yield* ToolbarButton;
+    yield* toolbarButton.clear(tabId);
+    yield* savedPages.forget(tabId);
   });
 
 export const makeTabPresses = Effect.map(

@@ -5,7 +5,7 @@ import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 import { Fetch, ReaderApiLive } from "./reader-api.ts";
 import { ReaderTabs } from "./reader-tabs.ts";
-import { makeTabPresses, press, save } from "./save.ts";
+import { makeTabPresses, press, save, tabUpdated } from "./save.ts";
 import { type SavedPage, SavedPages } from "./saved-pages.ts";
 import { SettingsPage } from "./settings-page.ts";
 import { SettingsStore } from "./settings-store.ts";
@@ -193,6 +193,7 @@ it.effect("a 401 clears the saving outcome and opens Settings", () => {
 });
 
 const readerUrl = "https://read.readwise.io/read/01kabc";
+const savedDocument = JSON.stringify({ id: "01kabc", url: readerUrl });
 
 const opened = { articleTabId: tabId, kind: "readerOpened", readerUrl };
 
@@ -204,10 +205,9 @@ it.effect.each([
 ])(
   "a $status with openAfterSaving=$openAfterSaving honours the setting and the next press opens Reader without another Save",
   ({ afterSave, openAfterSaving, status }) => {
-    const { events, layer, requests } = harness(
-      respondWith(status, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
-      { openAfterSaving },
-    );
+    const { events, layer, requests } = harness(respondWith(status, { body: savedDocument }), {
+      openAfterSaving,
+    });
     return Effect.gen(function* () {
       yield* press(tabId, "https://example.com/article");
       expect(events.filter(({ kind }) => kind !== "tokenRead")).toEqual([
@@ -223,10 +223,28 @@ it.effect.each([
   },
 );
 
+it.effect.each([savedDocument, undefined])(
+  "a Firefox completion clears the ✓ only on a confirmed URL change after a Save returning %s",
+  (body) => {
+    const { events, layer } = harness(respondWith(201, { body }));
+    const url = "https://example.com/article";
+    const complete = { status: "complete" };
+    return Effect.gen(function* () {
+      yield* press(tabId, url);
+      const savedPages = yield* SavedPages;
+      const afterSave = events.length;
+      yield* tabUpdated(tabId, complete, Effect.succeed(undefined));
+      yield* tabUpdated(tabId, complete, Effect.succeed(url));
+      expect(events.slice(afterSave)).toEqual([]);
+      yield* tabUpdated(tabId, complete, Effect.succeed(`${url}#section`));
+      expect(events.slice(afterSave)).toEqual([{ kind: "clear", tabId }]);
+      expect(yield* savedPages.lookUp(tabId)).toEqual(Option.none());
+    }).pipe(Effect.provide(layer));
+  },
+);
+
 it.effect("a press on a tab that has moved to another page since its Save saves that page", () => {
-  const { layer, requests } = harness(
-    respondWith(201, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
-  );
+  const { layer, requests } = harness(respondWith(201, { body: savedDocument }));
   return Effect.gen(function* () {
     yield* press(tabId, "https://example.com/article");
     yield* press(tabId, "https://example.com/next-article");
@@ -236,7 +254,7 @@ it.effect("a press on a tab that has moved to another page since its Save saves 
 
 it.effect("a press after the browser took the saved ✓ off a reloaded tab saves again", () => {
   const { browserResetsButton, layer, requests } = harness(
-    respondWith(201, { body: JSON.stringify({ id: "01kabc", url: readerUrl }) }),
+    respondWith(201, { body: savedDocument }),
   );
   return Effect.gen(function* () {
     yield* press(tabId, "https://example.com/article");
