@@ -89,9 +89,6 @@ export const tabUpdated = (
   Effect.gen(function* () {
     const savedPages = yield* SavedPages;
     if (changeInfo.url === undefined) {
-      if (changeInfo.status !== "complete") {
-        return;
-      }
       const page = yield* savedPages.lookUp(tabId);
       if (Option.isNone(page)) {
         return;

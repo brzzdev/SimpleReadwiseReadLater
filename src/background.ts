@@ -35,6 +35,9 @@ browser.action.onClicked.addListener((tab) => {
 });
 
 browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.url === undefined && changeInfo.status !== "complete") {
+    return;
+  }
   // Firefox can omit the URL from onUpdated even when activeTab grants access through tabs.get.
   const currentUrl = Effect.tryPromise(() => browser.tabs.get(tabId)).pipe(
     Effect.map((tab) => tab.url),
