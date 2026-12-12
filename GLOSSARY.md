@@ -9,7 +9,7 @@ The user's single action, a toolbar click or the keyboard shortcut on a tab that
 _Avoid_: Bookmark, clip, add, send
 
 **Open**:
-Showing a saved tab's **Document** in Reader in a new tab, by pressing the toolbar button or the keyboard shortcut again.
+Showing a saved tab's **Document** in Reader in a new tab, either straight after a **Save** when enabled in **Settings**, or by pressing the toolbar button or the keyboard shortcut again.
 _Avoid_: View, read
 
 **Later**:
@@ -25,7 +25,7 @@ The user's Readwise access token, entered in **Settings**, which decides whose l
 _Avoid_: API key, password, credentials
 
 **Settings**:
-The extension's own page where the user enters and checks their **Token**.
+The extension's own page where the user enters and checks their **Token** and chooses whether to **Open** after a **Save**.
 _Avoid_: Options, preferences
 
 **Save outcome**:

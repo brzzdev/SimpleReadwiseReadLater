@@ -17,10 +17,22 @@ const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
 const button = element("check-token", HTMLButtonElement);
 const form = element("token-form", HTMLFormElement);
 const input = element("token", HTMLInputElement);
+const openAfterSaving = element("open-after-saving", HTMLInputElement);
 const result = element("check-result", HTMLParagraphElement);
 const tokenSet = element("token-set", HTMLParagraphElement);
 
 const services = Layer.mergeAll(ReaderApiLive, SettingsStoreLive);
+
+const store = Effect.runSync(SettingsStore.pipe(Effect.provide(SettingsStoreLive)));
+
+void Effect.runPromise(store.readOpenAfterSaving).then((enabled) => {
+  openAfterSaving.checked = enabled;
+  openAfterSaving.disabled = false;
+});
+
+openAfterSaving.addEventListener("change", () => {
+  void Effect.runPromise(store.writeOpenAfterSaving(openAfterSaving.checked));
+});
 
 const showCheck = async (check: Effect.Effect<string, never, ReaderApi | SettingsStore>) => {
   button.disabled = true;
@@ -39,7 +51,7 @@ form.addEventListener("submit", (event) => {
 
 const checkStored = () =>
   showCheck(
-    SettingsStore.use((store) => store.read).pipe(
+    store.read.pipe(
       Effect.flatMap(
         Option.match({
           onNone: () => Effect.succeed(""),

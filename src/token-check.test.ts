@@ -24,10 +24,12 @@ const harness = (respond: () => Promise<Response>, stored = Option.some(previous
     ReaderApiLive.pipe(Layer.provide(Layer.succeed(Fetch, fetch))),
     Layer.succeed(SettingsStore, {
       read: Effect.sync(() => store.token),
+      readOpenAfterSaving: Effect.succeed(false),
       write: (token) =>
         Effect.sync(() => {
           store.token = Option.some(token);
         }),
+      writeOpenAfterSaving: () => Effect.die("a token check never changes the setting"),
     }),
   );
   return { layer, requests, store };

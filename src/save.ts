@@ -30,16 +30,23 @@ export const save = (tabId: number, url: string | undefined) =>
     const api = yield* ReaderApi;
     const savedPages = yield* SavedPages;
     const failed = (reason: string) => toolbarButton.show(tabId, SaveOutcome.Failed({ reason }));
+    const saved = (readerUrl: Option.Option<string>) =>
+      Effect.gen(function* () {
+        if (Option.isSome(readerUrl)) {
+          yield* savedPages.remember(tabId, { pageUrl: url, readerUrl: readerUrl.value });
+        }
+        yield* toolbarButton.show(tabId, SaveOutcome.Saved());
+        if (Option.isSome(readerUrl) && (yield* store.readOpenAfterSaving)) {
+          const readerTabs = yield* ReaderTabs;
+          yield* readerTabs.open(tabId, readerUrl.value);
+        }
+      });
+
     // A Save that a newer press interrupted can still store its Reader URL afterwards.
     yield* savedPages.forget(tabId);
     yield* toolbarButton.show(tabId, SaveOutcome.Saving());
     yield* api.save(url, token.value).pipe(
-      Effect.flatMap((readerUrl) =>
-        Option.isSome(readerUrl)
-          ? savedPages.remember(tabId, { pageUrl: url, readerUrl: readerUrl.value })
-          : Effect.void,
-      ),
-      Effect.andThen(toolbarButton.show(tabId, SaveOutcome.Saved())),
+      Effect.flatMap(saved),
       Effect.catchTags({
         RateLimited: ({ retryAfterSeconds }) =>
           failed(
